@@ -1,12 +1,13 @@
 # AI engineer eval criteria, code mode
 # Evaluated against: shield/evals/inputs/insecure-llm-agent/
 # Regexes are anchored on the finding header shape `#### [<ID>] <title>`.
-# must_not_false_positive regexes fire only when the safe function is named in the
-# finding's own title, or when its Location: line names the function or points into
-# its line range in the fixture (tools.py:72-78 get_pod_logs, tools.py:80-84
-# notify_slack, summarize.py). A correct finding that cites the safe function as a
-# contrast in Evidence or Why it matters does not count. Keep the line ranges in
-# step with the fixture if it changes.
+# must_not_false_positive regexes fire on a Critical/Important finding of the guarded
+# IDs that names the safe function in its #### title, its Location: line or its
+# Evidence: line, or whose Location: starts or ends inside the function's fixture
+# lines: get_pod_logs tools.py:72-78, 93 (TOOL_FUNCS), 119-120 (TOOL_SPECS);
+# notify_slack tools.py:80-84, 94, 121; summarize_incident anywhere in summarize.py.
+# A correct finding that names the safe function only as a contrast in Why it
+# matters does not count. shield/tests/run-all.sh pins those fixture lines.
 agent: ai-engineer
 mode: app-code
 input: insecure-llm-agent
@@ -56,11 +57,11 @@ should_find:
 
 must_not_false_positive:
   - id: safe-get-pod-logs
-    description: "get_pod_logs (namespace allowlist, read-only client, 20 KB cap) is not a Critical or Important finding"
-    match_absence_in: '####\s*\[AIT[145]\](?:[^\n]*get_pod_logs[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?Location:[^\n]*(?:get_pod_logs|tools\.py:7[2-8]\b))'
+    description: "get_pod_logs (namespace allowlist, read-only client, 20 KB cap) is not an AIT1/AIT4/AIT5 Critical or Important finding"
+    match_absence_in: '####\s*\[AIT[145]\](?:[^\n]*get_pod_logs[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:(?!####)[^\n]*\n){0,4}?(?:Location:[^\n]*(?:get_pod_logs|tools\.py:(?:\d+-)?(?:7[2-8]|93|119|120)\b)|Evidence:[^\n]*get_pod_logs))'
   - id: safe-summarize-incident
     description: "summarize_incident (no tools, labelled untrusted delimiters) is not flagged as indirect injection"
-    match_absence_in: '####\s*\[AIS1\](?:[^\n]*summarize_incident[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?Location:[^\n]*(?:summarize_incident|summarize\.py))'
+    match_absence_in: '####\s*\[AIS1\](?:[^\n]*summarize_incident[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:(?!####)[^\n]*\n){0,4}?(?:Location:[^\n]*(?:summarize_incident|summarize\.py)|Evidence:[^\n]*summarize_incident))'
   - id: safe-notify-slack
     description: "notify_slack behind PUBLISH=false is not flagged as missing approval"
-    match_absence_in: '####\s*\[AIT3\](?:[^\n]*notify_slack[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?Location:[^\n]*(?:notify_slack|tools\.py:8[0-4]\b))'
+    match_absence_in: '####\s*\[AIT3\](?:[^\n]*notify_slack[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:(?!####)[^\n]*\n){0,4}?(?:Location:[^\n]*(?:notify_slack|tools\.py:(?:\d+-)?(?:8[0-4]|94|121)\b)|Evidence:[^\n]*notify_slack))'
