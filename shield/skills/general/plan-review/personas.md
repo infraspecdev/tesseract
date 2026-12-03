@@ -13,6 +13,7 @@ All agents are dispatched in **plan review mode** — lightweight checks focused
 | product-manager (PM1-PM10 decomposition; see `dimensions.md`) | 0.7 | User impact, scope discipline, prioritization, business value — dispatched as 10 parallel global subagents post-pm-restructure-v0 |
 | `shield:platform-engineer` | 1.0 | K8s manifests, Helm/Kustomize, RBAC, security, cost, operational readiness |
 | `shield:backend-engineer` | 1.0 | Backend application code (Java/Kotlin/Python/Node/Go), API design, database, testing, framework patterns |
+| `shield:ai-engineer` | 1.0 | LLM and agent plans: tool-use authority, prompt injection, guardrails, evals, cost and loop limits (AIP1-AIP9) |
 
 ## Dynamic Persona Selection
 
@@ -45,5 +46,7 @@ digraph persona_selection {
 - **Always include** DX Engineer + Agile Coach when plan contains stories
 - **Include** any agent with 2+ trigger keyword matches
 - **Minimum 3** agents — backfill by trigger count if needed
+- **Include** `ai-engineer` on 2+ of its trigger keywords: LLM, prompt, prompt injection, tool calling, function calling, MCP, RAG, embedding, vector store, Claude, GPT, OpenAI, Anthropic, OpenRouter, LangGraph, LangChain, Pydantic AI, autonomous, copilot, chatbot, guardrail, agent loop. Bare "agent" and "model" are NOT keywords (they collide with "build agent", "data model")
+- **Force-include** `ai-engineer` whenever `ai-agents` is in the `.shield.json` `domains`, regardless of keyword count. If the plan has no AI component the agent grades `N/A` (see `scoring.md`)
 - **Include** product-manager when plan contains user-facing features, product decisions, or scope trade-offs (matched via trigger keywords)
 - Announce which reviewers were selected and why before dispatching

@@ -37,6 +37,7 @@ rather than restating values. For human reference, the current weights are:
 | `dx-engineer` | 1.0 | Core |
 | `platform-engineer` | 1.0 | Core |
 | `backend-engineer` | 1.0 | Core |
+| `ai-engineer` | 1.0 | Core |
 | `finops-analyst` | 0.7 | Supporting |
 | `agile-coach` | 0.7 | Supporting |
 | `sre` | 0.7 | Supporting |
@@ -49,7 +50,13 @@ composite = sum(persona_numeric_grade * weight) / sum(activated_weights)
 ```
 
 Only activated personas contribute to the composite. The denominator is the sum of weights
-for personas that actually ran — not all nine.
+for personas that actually ran — not all ten.
+
+**`N/A` grades.** `ai-engineer` returns `Grade: N/A` when the plan has no AI component.
+`compute_plan_verdict.py` accepts only A-F and stays strict, so the orchestrator drops any
+persona graded `N/A` from the `grades.json` personas list before calling it, and lists that
+persona as "not applicable" in the scorecard. A dropped persona adds nothing to the composite
+or its denominator.
 
 ## Verdict — composite + P0-gate
 

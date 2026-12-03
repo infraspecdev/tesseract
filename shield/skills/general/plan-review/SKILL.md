@@ -358,10 +358,11 @@ When a persona is selected, dispatch per its row in `dimensions.md`:
   doc path as input and returns a single-check JSON object.
 - **Legacy persona selected:** dispatch the single named subagent (e.g., `shield:architect`,
   `shield:agile-coach`, `shield:dx-engineer`, `shield:finops-analyst`, `shield:sre`,
-  `shield:platform-engineer`, `shield:backend-engineer`, `shield:security-engineer`) with
+  `shield:platform-engineer`, `shield:backend-engineer`, `shield:security-engineer`,
+  `shield:ai-engineer`) with
   the dispatch prompt skeleton from `templates.md`.
 
-Launch all selected dispatches in parallel — that may be 10 PM dim calls + up to 8 legacy
+Launch all selected dispatches in parallel — that may be 10 PM dim calls + up to 9 legacy
 persona calls in a single response. Aggregating sequentially throws away the depth gains.
 
 Use `subagent_type` matching the agent name (e.g., `shield:architect`), or `general-purpose`
@@ -390,6 +391,9 @@ After all agents return:
    templates expect.
 3. **Per-persona grade** — average numeric grades (A=4, B=3, C=2, D=1, F=0) within each
    persona, round using ranges in `scoring.md`.
+   **`N/A` grades:** a persona that returns `Grade: N/A` (e.g. `ai-engineer` on a plan with no
+   AI component) is dropped from the personas passed to step 5 and listed as "not applicable"
+   in the scorecard. `compute_plan_verdict.py` accepts only A-F.
 4. **Classify recommendations** — P0/P1/P2 per severity rules in `scoring.md`. A P0 is any
    finding graded D or F on a **Critical** severity evaluation point. Failed deterministic
    gates (0a–0i) are also P0s.

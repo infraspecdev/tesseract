@@ -52,6 +52,7 @@ WEIGHTS: dict[str, float] = {
     "dx-engineer": 1.0,
     "platform-engineer": 1.0,
     "backend-engineer": 1.0,
+    "ai-engineer": 1.0,
     "finops-analyst": 0.7,
     "agile-coach": 0.7,
     "sre": 0.7,
