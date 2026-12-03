@@ -304,6 +304,25 @@ ctx = data[\"hookSpecificOutput\"][\"additionalContext\"]
 assert \"shield init\" in ctx.lower(), f\"init suggestion not in context: {ctx}\"
 '
 "
+
+# ai-agents domain + review commands advertised; skip list follows active domains
+run_test_verbose "session-start lists ai-agents domain and /review-ai" bash -c "
+TMPDIR=\$(mktemp -d)
+trap 'rm -rf \$TMPDIR' EXIT
+mkdir -p \"\$TMPDIR/home\" \"\$TMPDIR/ai\" \"\$TMPDIR/tf\"
+echo '{\"project\":\"hooktest\",\"domains\":[\"ai-agents\"]}' > \"\$TMPDIR/ai/.shield.json\"
+echo '{\"project\":\"hooktest\",\"domains\":[\"terraform\"]}' > \"\$TMPDIR/tf/.shield.json\"
+ctx() { (cd \"\$1\" && HOME=\"\$TMPDIR/home\" bash '$SHIELD_ROOT/hooks/scripts/session-start.sh' 2>/dev/null) | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"hookSpecificOutput\"][\"additionalContext\"])'; }
+AI=\$(ctx \"\$TMPDIR/ai\")
+TF=\$(ctx \"\$TMPDIR/tf\")
+for c in /review-ai /review-backend /review-k8s /review-helm; do
+  echo \"\$AI\" | grep -q -- \"\$c\" || { echo \"missing \$c\"; exit 1; }
+done
+SKIP_AI=\$(echo \"\$AI\" | grep 'Skip skills from' || true)
+case \"\$SKIP_AI\" in *ai-agents/*) echo 'ai-agents/ skipped for ai project'; exit 1;; esac
+SKIP_TF=\$(echo \"\$TF\" | grep 'Skip skills from' || true)
+case \"\$SKIP_TF\" in *ai-agents/*) ;; *) echo 'ai-agents/ not skipped for terraform project'; exit 1;; esac
+"
 echo ""
 
 # --- 9. Contract Tests ---
