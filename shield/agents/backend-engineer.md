@@ -284,6 +284,7 @@ For cross-cutting concerns, dispatch to existing specialist agents in parallel (
 | Git submodules | Treat as normal directories; no special handling in v1 |
 | Empty diff | Print "no changes to review" and exit; do not fall through to whole-repo |
 | Specialist dispatch fails | Continue review; note the dispatch failure in the report |
+| Dispatched by `/review` with "Skip your Specialist Dispatch step" | Skip step 6 of the Review Process. `/review` dispatches the specialists itself, so dispatching them here would run each one twice. List them under **Specialists consulted** as "dispatched by /review" |
 | Skill produces zero findings | Skip in output (no empty sections) |
 | `sast.adapters` references unknown adapter name | Skip with warning; continue with known adapters |
 | All SAST adapters return mode=unavailable | Review proceeds skill-only; report header lists which adapters were unavailable and why |
