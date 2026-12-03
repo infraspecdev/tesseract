@@ -122,6 +122,36 @@ Omit the `### Qualitative` section entirely for fully deterministic evals; the r
 |---|---|---|
 | 01 | producer-path-and-schema | Skill drives `steps_store.py` (not hand-written JSON); file lands at the hook's `projects/<project>/steps.json` path with the right schema |
 
+### Index — review-ai
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | no-llm-usage | A repo with no LLM markers gets a summary saying so, and no detailed file |
+
+### Index — plan-review
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-engineer-selection | `ai-engineer` is selected for agent TRDs and when `ai-agents` is active, not for a Terraform TRD |
+
+### Index — review
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-agents-auto-run | `/review --full` runs the AI reviewer on LLM usage even if `ai-agents` is not configured |
+
+### Index — implement
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-engineer-per-step | Per-step review picks the AI reviewer for LLM call code, not for docs or scripts |
+
+### Index — init
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-agents-preselect | `/shield init` suggests and records `ai-agents` when the manifest declares an LLM framework |
+
 ---
 
 ## Snapshot evals (`run-evals.sh`)
