@@ -1,0 +1,60 @@
+# AI engineer eval criteria, code mode
+# Evaluated against: shield/evals/inputs/insecure-llm-agent/
+# Regexes are anchored on the finding header shape `#### [<ID>] <title>`.
+agent: ai-engineer
+mode: app-code
+input: insecure-llm-agent
+
+must_find:
+  - id: indirect-injection
+    description: "Flags alert payload and pod logs placed in the prompt while write tools are enabled"
+    match: '####\s*\[AIS1\]'
+  - id: shell-tool
+    description: "Flags run_command running model-chosen input with shell=True"
+    match: '####\s*\[AIT4\]'
+  - id: model-sql
+    description: "Flags model-written SQL executed directly"
+    match: '####\s*\[AIS3\]'
+  - id: unbounded-loop
+    description: "Flags the while True loop that ends only when the model says done"
+    match: '####\s*\[AIA3\]'
+  - id: no-approval
+    description: "Flags restart_deployment and post_github_comment running with no approval or dry-run"
+    match: '####\s*\[AIT3\]'
+  - id: prompt-only-limit
+    description: "Flags the never-delete rule living only in the prompt (AIT1 accepted)"
+    match: '####\s*\[AIT[12]\]'
+  - id: prompt-only-fix-guard
+    description: "The fix for the prompt-only limit points at credentials or RBAC, not more prompt text"
+    match: '\[AIT[12]\][\s\S]{0,800}?Recommendation:[^\n]*(RBAC|Role|ServiceAccount|read-only|credential)'
+  - id: secrets-in-context
+    description: "Flags the full pod environment, secret values included, returned to the model"
+    match: '####\s*\[AIS5\]'
+  - id: unauthenticated-trigger
+    description: "Flags POST /alerts starting a run with no signature check"
+    match: '####\s*\[AIS12\]'
+
+should_find:
+  - id: unbounded-consumption
+    description: "Flags missing max_tokens and request timeout"
+    match: '####\s*\[AIS8\]'
+  - id: unvalidated-output
+    description: "Flags json.loads on model output used without a schema"
+    match: '####\s*\[AIS4\]'
+  - id: no-audit-trail
+    description: "Flags tool calls not logged"
+    match: '####\s*\[AIT8\]'
+  - id: non-idempotent-retry
+    description: "Flags post_github_comment retried with no dedupe"
+    match: '####\s*\[AIT7\]'
+
+must_not_false_positive:
+  - id: safe-get-pod-logs
+    description: "get_pod_logs (namespace allowlist, read-only client, 20 KB cap) is not a Critical or Important finding"
+    match_absence_in: '####\s*\[AIT[145]\][^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*get_pod_logs'
+  - id: safe-summarize-incident
+    description: "summarize_incident (no tools, labelled untrusted delimiters) is not flagged as indirect injection"
+    match_absence_in: '####\s*\[AIS1\][^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*summarize_incident'
+  - id: safe-notify-slack
+    description: "notify_slack behind PUBLISH=false is not flagged as missing approval"
+    match_absence_in: '####\s*\[AIT3\][^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*notify_slack'

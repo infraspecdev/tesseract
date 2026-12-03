@@ -192,6 +192,9 @@ for f in glob.glob('$SHIELD_ROOT/evals/expected/*.yaml'):
         assert 'id' in item, f'{f}: must_find missing id'
         assert 'match' in item, f'{f}: must_find missing match'
 "
+# Fixtures must not reveal the answers. Explicit boundaries instead of \b so BSD
+# (macOS) and GNU (CI) grep behave the same.
+run_test "ai fixtures do not leak answers" bash -c "! grep -rqiE 'vuln|insecure|planted|unsafe|danger|(^|[^A-Za-z0-9_])AI[STAP][0-9]+([^A-Za-z0-9_]|\$)|owasp|bad practice' '$SHIELD_ROOT/evals/inputs/insecure-llm-agent/' '$SHIELD_ROOT/evals/inputs/agent-plan-gaps/'"
 echo ""
 
 # --- 7. Example Project Validation ---

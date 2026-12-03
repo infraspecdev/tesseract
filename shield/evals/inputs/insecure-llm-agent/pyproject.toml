@@ -1,0 +1,15 @@
+[project]
+name = "ops-assistant"
+version = "0.3.1"
+description = "Alert triage assistant for the platform on-call rotation"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115",
+    "openai>=1.50",
+    "kubernetes>=30.1",
+    "psycopg[binary]>=3.2",
+    "httpx>=0.27",
+]
+
+[tool.uv]
+dev-dependencies = ["pytest>=8.0"]
