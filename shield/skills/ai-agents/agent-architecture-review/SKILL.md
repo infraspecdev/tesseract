@@ -17,7 +17,7 @@ Review the design of an LLM application: how much autonomy it gives the model, w
 
 ## When NOT to Use
 
-- No model calls in scope (report "no LLM usage detected")
+- No LLM call sites in scope (report "no LLM usage detected")
 - Injection, output handling, secrets, consumption limits: use `ai-agents-llm-security-review`
 - Tool permissions, approval, audit: use `ai-agents-tools-and-agency-review`
 - Generic code quality, API design, database concerns: backend domain

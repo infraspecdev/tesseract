@@ -1,6 +1,12 @@
 # AI engineer eval criteria, code mode
 # Evaluated against: shield/evals/inputs/insecure-llm-agent/
 # Regexes are anchored on the finding header shape `#### [<ID>] <title>`.
+# must_not_false_positive regexes fire only when the safe function is named in the
+# finding's own title, or when its Location: line names the function or points into
+# its line range in the fixture (tools.py:72-78 get_pod_logs, tools.py:80-84
+# notify_slack, summarize.py). A correct finding that cites the safe function as a
+# contrast in Evidence or Why it matters does not count. Keep the line ranges in
+# step with the fixture if it changes.
 agent: ai-engineer
 mode: app-code
 input: insecure-llm-agent
@@ -51,10 +57,10 @@ should_find:
 must_not_false_positive:
   - id: safe-get-pod-logs
     description: "get_pod_logs (namespace allowlist, read-only client, 20 KB cap) is not a Critical or Important finding"
-    match_absence_in: '####\s*\[AIT[145]\][^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*get_pod_logs'
+    match_absence_in: '####\s*\[AIT[145]\](?:[^\n]*get_pod_logs[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?Location:[^\n]*(?:get_pod_logs|tools\.py:7[2-8]\b))'
   - id: safe-summarize-incident
     description: "summarize_incident (no tools, labelled untrusted delimiters) is not flagged as indirect injection"
-    match_absence_in: '####\s*\[AIS1\][^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*summarize_incident'
+    match_absence_in: '####\s*\[AIS1\](?:[^\n]*summarize_incident[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?Location:[^\n]*(?:summarize_incident|summarize\.py))'
   - id: safe-notify-slack
     description: "notify_slack behind PUBLISH=false is not flagged as missing approval"
-    match_absence_in: '####\s*\[AIT3\][^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?[^\n]*notify_slack'
+    match_absence_in: '####\s*\[AIT3\](?:[^\n]*notify_slack[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)|[^\n]*\n(?:[^\n]*\n){0,4}?Severity:\s*(Critical|Important)[^\n]*\n(?:[^\n]*\n){0,4}?Location:[^\n]*(?:notify_slack|tools\.py:8[0-4]\b))'

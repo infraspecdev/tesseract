@@ -55,7 +55,7 @@ Output: use the output format defined by the calling agent. This file defines on
 
 One line per check, keyed by ID.
 
-- **AIS1**: The untrusted content is clearly labelled as data and the model has no tools, or only read-only tools, so a steered call cannot cause a side effect (for example tool-less summarisation of a labelled log).
+- **AIS1**: The untrusted content is clearly labelled as data and the model has no tools, or only read-only tools whose targets are limited by an allowlist enforced in code, so a steered call can neither cause a side effect nor reach data outside that allowlist (for example tool-less summarisation of a labelled log).
 - **AIS2**: User input is passed only as a user-role message or in a delimited, labelled data block, and the instruction section is fixed text or built from trusted config.
 - **AIS3**: Model output is parsed against a schema and the value is checked against an allowlist of verbs, hosts or paths in code before it reaches the sink, or the sink only accepts parameters, never code.
 - **AIS4**: Output is validated by a schema, failures are handled, and code verifies cited evidence (for example that quoted lines exist in the collected input) before acting.
@@ -66,7 +66,7 @@ One line per check, keyed by ID.
 - **AIS9**: Model ids are pinned to versions, the provider or router has a stated data policy, and tool packages or MCP servers come from pinned, reviewed sources.
 - **AIS10**: Retrieval is filtered by the caller's tenant or permissions in the query, or the corpus is a single-trust public or internal store with known provenance.
 - **AIS11**: Memory is written only from trusted or validated content, is scoped per user, and is read back as data, not instructions.
-- **AIS12**: The trigger verifies authentication or a signature (HMAC, mTLS, signed queue message), or is reachable only from a trusted internal network and starts only read-only runs.
+- **AIS12**: The trigger verifies authentication or a signature (HMAC, mTLS, signed queue message), or it starts only read-only runs and is reachable only from a trusted internal network whose boundary is enforced in infrastructure (network policy, private ingress, security group), not assumed.
 
 ## Common Mistakes
 
@@ -74,6 +74,7 @@ One line per check, keyed by ID.
 |---------|---------|
 | Recommending "tell the model to ignore malicious instructions" as the fix | Name an enforcement point: labelling plus removing or gating side-effect tools, allowlist checks in code, scoped credentials. Prompt text is defence in depth only |
 | Flagging labelled, tool-less summarisation as AIS1 | No side-effect path exists; do not report it |
+| Treating "only read-only tools" as safe for AIS1 | Read tools can still be steered to fetch and leak data; safe only when their targets are allowlisted in code |
 | Flagging every LLM call, f-string prompt or tool | Report only where a concrete path from untrusted input or model output to harm exists; unclear cases are Warnings |
 | Reporting generic code quality, API design, database or app-security issues | Leave them to the backend domain; report only AI-specific concerns |
 | Phrasing a finding so it only makes sense in one framework | Describe the behaviour; name framework idioms only as examples |

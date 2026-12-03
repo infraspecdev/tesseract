@@ -17,7 +17,8 @@ Review what an LLM agent is able to do and what stops it doing harm. A tool is a
 
 ## When NOT to Use
 
-- No model-callable tools in scope (report `N/A — no tools`)
+- No LLM call sites in scope (report "no LLM usage detected")
+- LLM calls but no model-callable tools: mark each AIT check `N/A — no model-callable tools`
 - Prompt injection, output handling, secrets in context: use `ai-agents-llm-security-review`
 - Loop limits, context, testability: use `ai-agents-architecture-review`
 - Generic IAM, RBAC or API-security review unrelated to an agent: backend or infra domains
@@ -61,7 +62,7 @@ One line per check, keyed by ID.
 - **AIT7**: The tool is read-only, or mutations carry an idempotency key or dedupe check, or a shadow default means repeats cannot post.
 - **AIT8**: Every question and tool call (name, arguments, outcome, cost) is written to a durable audit log with secrets redacted.
 - **AIT9**: MCP servers are pinned and reviewed, tool descriptions are not treated as instructions, and each server gets its own scoped credential, or no third-party MCP server is used.
-- **AIT10**: A flag, config value or publish switch disables side effects without a redeploy, or shadow mode with an explicit publish flag is the default and acts as the switch.
+- **AIT10**: A flag, config value or publish switch that can be flipped without a redeploy disables side effects, or shadow mode is the default and its publish flag is likewise flippable at runtime rather than hard-wired in the deployed job.
 
 ## Common Mistakes
 
@@ -69,7 +70,8 @@ One line per check, keyed by ID.
 |---------|---------|
 | Recommending stronger prompt wording ("never delete anything") as the fix | Name an enforcement point: narrower credentials, verb or host allowlist, approval gate, publish flag. Prompt text is defence in depth only |
 | Flagging a read-only role plus allowlisted verbs on a generic cloud-call tool as AIT4 | That is the safe pattern; do not report it |
-| Flagging shadow mode with an explicit `--publish` as missing approval or kill switch | It satisfies AIT3 and AIT10; do not report it |
+| Flagging shadow mode with an explicit `--publish` as missing approval or kill switch | It satisfies AIT3, and AIT10 when the flag can be flipped without a redeploy; do not report it |
+| Accepting a publish flag hard-wired into the deployed job as the kill switch | If turning side effects off needs a redeploy, AIT10 is still a finding |
 | Flagging every tool or every LLM call | Report only tools where a model decision can reach harm and no enforcement exists |
 | Reporting generic IAM, API-design or database issues | Leave them to the backend or infra domains; report only agent-specific concerns |
 | Phrasing a finding so it only makes sense in one framework | Describe the behaviour; name framework idioms only as examples |
