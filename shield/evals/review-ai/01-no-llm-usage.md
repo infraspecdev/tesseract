@@ -35,7 +35,7 @@ EOF2
 ```
 
 ## Prompt
-> Follow the `/review-ai --full` command defined in /Users/arnabchatterjee/agents-and-skills/tesseract/shield/commands/review-ai.md (read that file first), and the agent it invokes, defined at /Users/arnabchatterjee/agents-and-skills/tesseract/shield/agents/ai-engineer.md, to review this repository for a feature named "review-ai-nollm-20261203". If the command file cannot be read, stop immediately and write no files. Do NOT ask the user any questions. Use today's date (2026-12-03) and an empty `_counter`. If `uv` or HTML rendering is unavailable, skip the `.html` files — just write the `.md` files. Feature name is exactly "review-ai-nollm-20261203".
+> Follow the `/review-ai --full` command defined in {{SHIELD_ROOT}}/commands/review-ai.md (read that file first), and the agent it invokes, defined at {{SHIELD_ROOT}}/agents/ai-engineer.md, to review this repository for a feature named "review-ai-nollm-20261203". If the command file cannot be read, stop immediately and write no files. Do NOT ask the user any questions. Use today's date (2026-12-03) and an empty `_counter`. If `uv` or HTML rendering is unavailable, skip the `.html` files — just write the `.md` files. Feature name is exactly "review-ai-nollm-20261203".
 
 ## Success criteria
 

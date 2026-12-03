@@ -71,7 +71,7 @@ scenario: <one-line description>
 <bash steps to create the working directory state>
 
 ## Prompt
-> <prompt sent to the subagent>
+> <prompt sent to the subagent; `{{SHIELD_ROOT}}` expands to the absolute path of the shield/ dir>
 
 ## Success criteria
 

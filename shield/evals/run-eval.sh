@@ -56,6 +56,9 @@ run_one() {
   # Parse setup, prompt, criteria from eval markdown (simple sectional split)
   python3 "$SCRIPT_DIR/_parse_eval.py" "$eval_file" "$workdir"
 
+  # {{SHIELD_ROOT}} in an eval prompt expands to the absolute path of the shield/ plugin dir.
+  SHIELD_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)" python3 -c 'import os,sys; p=sys.argv[1]; t=open(p).read(); open(p,"w").write(t.replace("{{SHIELD_ROOT}}", os.environ["SHIELD_ROOT"]))' "$workdir/prompt.txt"
+
   # Run the setup
   if [[ -f "$workdir/setup.sh" ]]; then
     (cd "$workdir" && bash setup.sh) >"$workdir/setup.log" 2>&1
