@@ -87,8 +87,9 @@ Read `.shield.json` to get active domains. For each active domain, check if a do
 - `atmos` → invoke `shield:atmos:review`
 - `github-actions` → invoke `shield:github-actions:review`
 - `kubernetes` → invoke `shield:kubernetes:review` (security-audit + cost-review + operational-review). Also dispatch `shield:platform-engineer` agent. Only if K8s manifests detected (YAML files with K8s `apiVersion`/`kind` fields, `Chart.yaml`, or `kustomization.yaml`).
+- `backend` → dispatch the `shield:backend-engineer` **agent** with the Agent tool (`subagent_type: "shield:backend-engineer"`). There is no `shield:backend:review` skill. Run it when `backend` is in `.shield.json` domains **or** any in-scope file sits under a backend marker: walk up from the file to the nearest `pyproject.toml`, `requirements.txt`, `setup.py`, `Pipfile`, `package.json`, `go.mod`, `pom.xml`, `build.gradle*`, or `settings.gradle*`. A repo with only `pyproject.toml` and no `domains` entry qualifies. Pass it the in-scope files and story context, and tell it: "Skip your Specialist Dispatch step. /review dispatches the specialists itself." Its output goes to `detailed/backend-engineer.md`.
 
-Domain skills run in parallel. Their findings are collected and merged.
+Domain skills and agents run in parallel. Their findings are collected and merged.
 
 ### 5. External Plugin Skills
 
@@ -101,6 +102,8 @@ Select reviewer agents based on:
 - **`always_include`:** from `.shield.json` `reviewers` section — always dispatched
 - **`never_include`:** from `.shield.json` `reviewers` section — always skipped
 - **Minimum 3 agents** for full review
+
+**Backend scope (step 4 dispatched `backend-engineer`):** this step owns the backend specialists. Dispatch `security-engineer`, `architect`, and `sre` exactly once each, plus `agile-coach` only when a story context exists. Do not dispatch them again under auto-select. If no Terraform, Kubernetes, or other infra files are in scope, do NOT dispatch `finops-analyst`, `cloud-architect`, or `platform-engineer`: they have nothing to review in application code. `backend-engineer` + the three specialists meets the 3-agent minimum.
 
 Dispatch selected agents in parallel using the appropriate mode:
 - For Terraform/HCL files → `infra-code` mode
@@ -115,7 +118,7 @@ For each agent that returned results, write its full raw output to:
 {review_dir}/detailed/<agent>.md         (i.e. {review_detailed} with agent=<dispatched-subagent-slug>)
 ```
 
-Where `<agent>` matches the dispatched subagent's slug (e.g., `security-engineer.md`, `finops-analyst.md`, `architect.md`, `platform-engineer.md`, `cloud-architect.md`).
+Where `<agent>` matches the dispatched subagent's slug (e.g., `backend-engineer.md`, `security-engineer.md`, `finops-analyst.md`, `architect.md`, `platform-engineer.md`, `cloud-architect.md`).
 
 Each detailed file should include a header and back-link:
 
@@ -237,3 +240,6 @@ Which fixes would you like to apply?
 | Writing detailed agent findings to summary.md instead of separate files | Each agent gets its own file in `detailed/<agent>.md` — summary.md only has the merged table |
 | Skipping AC verification because no plan sidecar exists | If there's no `plan.json`, skip AC verification silently — don't error or ask the user to create one |
 | Not deduplicating findings from multiple sources | If security-engineer and terraform/security-audit flag the same issue, keep the most detailed one |
+| Skipping backend review because `backend` is not in `.shield.json` domains | Backend markers (`pyproject.toml`, `package.json`, `go.mod`, `pom.xml`, `build.gradle*`) are enough — dispatch `shield:backend-engineer` |
+| Letting `backend-engineer` dispatch its own specialists, then auto-selecting them again | /review tells `backend-engineer` to skip Specialist Dispatch; step 6 dispatches `security-engineer`, `architect`, `sre` once |
+| Sending `finops-analyst` / `cloud-architect` at a Python/Node/Go app with no infra files | Infra-flavored agents only run when infra files are in scope |

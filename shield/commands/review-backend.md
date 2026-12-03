@@ -61,7 +61,7 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 
 ## Relationship to /review
 
-`/review` is comprehensive — it includes backend, terraform, kubernetes, atmos, and any other detected domain in one pass. Use `/review-backend` when you want backend-only feedback (faster) or when running against a backend-only repo. The two commands share the same output writer; they differ only in which domain skills/agents are loaded.
+`/review` is comprehensive. It runs backend (the same `backend-engineer` agent, triggered by `.shield.json` domains or backend markers), terraform, kubernetes, atmos, and any other detected domain in one pass. Use `/review-backend` when you want backend-only feedback (faster). The two commands share the same output writer and write the same `detailed/backend-engineer.md`. One difference: under `/review`, the orchestrator dispatches `security-engineer`, `architect`, and `sre` itself and tells `backend-engineer` to skip its Specialist Dispatch step, so no specialist runs twice.
 
 ## Single-Agent Shortcuts
 

@@ -58,8 +58,9 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 
 1. Follow the review workflow:
    - Code correctness review on changed files
-   - Domain-specific review skills (terraform, atmos, kubernetes, backend, etc.)
-   - Agent reviews (security, cost, architecture, operations)
+   - Domain-specific review skills (terraform, atmos, kubernetes, etc.)
+   - Backend review: dispatches the `shield:backend-engineer` agent when `backend` is in `.shield.json` domains or a backend marker (`pyproject.toml`, `package.json`, `go.mod`, `pom.xml`, `build.gradle*`, ...) owns an in-scope file. Writes `detailed/backend-engineer.md`
+   - Agent reviews (security, cost, architecture, operations). For backend scope, `/review` dispatches `security-engineer`, `architect`, and `sre` once each; `backend-engineer` does not dispatch them again. Infra-only agents (`finops-analyst`, `cloud-architect`, `platform-engineer`) are skipped when no infra files are in scope
    - Acceptance criteria verification (if story context from `{plan_json}` = `{output_dir}/{feature}/plan.json`)
 2. Findings are merged, deduplicated, sorted by severity
    - Per-agent detailed findings written to `{review_dir}/detailed/<agent>.md` (i.e. `{review_detailed}` with `agent=<that-subagent-slug>`)
@@ -75,3 +76,4 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 - `/review-security` — security reviewer only
 - `/review-cost` — cost reviewer only
 - `/review-well-architected` — AWS Well-Architected Framework review
+- `/review-backend` — backend review only (`backend-engineer` + its specialists)
