@@ -45,7 +45,7 @@ At startup, call execute-steps to register these steps. Execute them in order, u
 |------|--------|-----------|-----------|
 | 1 | Load prior context (plan, research) | skip if none exists | No |
 | 2 | Code correctness review | always | Yes |
-| 3 | Domain-specific review | skip if no active domains | No |
+| 3 | Domain-specific review | skip if no active domains and no LLM markers in scope | No |
 | 4 | Dispatch agent reviewers | explicit/final review only | No |
 | 5 | AC verification | skip if no plan.json | No |
 | 6 | Merge + present findings | always | Yes |
@@ -81,12 +81,14 @@ For all contexts, review the changed/staged files for:
 
 ### 4. Domain-Specific Review
 
-Read `.shield.json` to get active domains. For each active domain, check if a domain-specific review skill exists:
+Read `.shield.json` to get active domains (also run the `ai-agents` entry below when LLM markers are found in scope, even if `domains` is empty). For each active domain, check if a domain-specific review skill exists:
 
 - `terraform` → invoke `shield:terraform:review`
 - `atmos` → invoke `shield:atmos:review`
 - `github-actions` → invoke `shield:github-actions:review`
 - `kubernetes` → invoke `shield:kubernetes:review` (security-audit + cost-review + operational-review). Also dispatch `shield:platform-engineer` agent. Only if K8s manifests detected (YAML files with K8s `apiVersion`/`kind` fields, `Chart.yaml`, or `kustomization.yaml`).
+
+- `ai-agents` → dispatch the `shield:ai-engineer` agent (`Agent` tool, `subagent_type: shield:ai-engineer`) in `app-code` mode; it is an agent, not a `shield:<domain>:review` skill. Run it when `ai-agents` is in `domains`, or when LLM markers are found in scope (a manifest declaring an LLM/agent SDK such as `openai`, `anthropic`, `langchain*`, `mcp`; see `agents/ai-engineer.md` for the full marker table), walking up from each in-scope file to its nearest manifest. If markers are found but `ai-agents` is not in `domains`, run it anyway and add a line to the summary that starts with `Suggested domain:` and suggests adding `"ai-agents"` to `domains` in `.shield.json`. If no markers are found and the domain is not configured, skip it. It is dispatched in explicit/final review only; per-step runs are governed by the per-step rule in `implement-feature`. Respect `.shield.json` `reviewers.never_include` / `always_include` as for other agent dispatches. It reports AI-specific concerns only and dispatches no other agents.
 
 Domain skills run in parallel. Their findings are collected and merged.
 
@@ -115,7 +117,7 @@ For each agent that returned results, write its full raw output to:
 {review_dir}/detailed/<agent>.md         (i.e. {review_detailed} with agent=<dispatched-subagent-slug>)
 ```
 
-Where `<agent>` matches the dispatched subagent's slug (e.g., `security-engineer.md`, `finops-analyst.md`, `architect.md`, `platform-engineer.md`, `cloud-architect.md`).
+Where `<agent>` matches the dispatched subagent's slug (e.g., `security-engineer.md`, `finops-analyst.md`, `architect.md`, `platform-engineer.md`, `cloud-architect.md`, `ai-engineer.md`).
 
 Each detailed file should include a header and back-link:
 
@@ -226,6 +228,7 @@ Which fixes would you like to apply?
 - [Architecture](detailed/architecture.md)
 - [Operations](detailed/operations.md)
 - [Well-Architected](detailed/well-architected.md)
+- [AI Engineer](detailed/ai-engineer.md)
 
 ## Common Mistakes
 

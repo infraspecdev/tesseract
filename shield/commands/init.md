@@ -44,7 +44,10 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
      - `terraform` — Terraform/HCL infrastructure
      - `atmos` — Atmos stack management
      - `github-actions` — CI/CD workflows
-     - (more domains in future)
+     - `backend` — Backend application code (Java, Kotlin, Python, Node/TypeScript, Go)
+     - `kubernetes` — Kubernetes manifests, Helm charts, Kustomize overlays
+     - `ai-agents` — LLM-powered apps and agents (model calls, tools, MCP servers, prompts)
+   - **Pre-select `ai-agents`** when the repo's manifests declare any LLM marker, and tell the user why (name the manifest and the marker found). Check `pyproject.toml`, `requirements*.txt`, `setup.py`, `Pipfile`, `package.json`, `go.mod`, `pom.xml`, `build.gradle*`, plus a `.mcp.json` file or a `prompts/` directory of prompt templates. Markers are the dependency names in the table in `agents/ai-engineer.md` (for example `anthropic`, `openai`, `litellm`, `langchain*`, `pydantic-ai*`, `@anthropic-ai/sdk`, `github.com/openai/openai-go`, `langchain4j`, `spring-ai`). Match dependency names in manifests only; do not trigger on the words "agent" or "model" appearing in code or docs.
    - Allow multiple selections
    - Ask about reviewer preferences (optional):
      - `auto_select` — auto-pick reviewers based on content (default: true)

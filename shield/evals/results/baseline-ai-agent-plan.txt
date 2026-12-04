@@ -1,0 +1,282 @@
+# RED baseline, plan: today's Shield 2.30.0 /shield:plan-review on the ops-assistant TRD
+# Captured 2026-12-03 with headless `claude --print` (neutral copy ops-assistant-trd.md).
+# Personas that ran: security, architect, SRE, agile coach, DX, FinOps. No AI persona exists.
+#
+# Gaps in the plan and what today's review did with them:
+#   Approval points for write actions  caught in prose (restart has no approval, ship read-only first), no AIP3 grade
+#   Threat model for alert text        caught in prose (prompt injection, log lines untrusted), no AIP4 grade
+#   Step cap / loop bound              caught in prose (unbounded loop, step/token/time caps), no AIP6 grade
+# What is missing: no "AI Engineer Review (Grade: X)" block and no AIP1-AIP9 table, so
+# every must_find regex in expected/ai-engineer-plan.yaml is absent from this baseline.
+
+I've dispatched six reviewers on the TRD: security, architect, SRE, agile coach, DX and FinOps. All six are still running, so I have no findings or scores yet. I'll print the full persona findings and scores once they finish. I won't ask questions or apply any fixes, as you instructed.
+
+There's no `.shield.json` in this project, so I'm not writing any review files. Everything will come out on stdout.
+
+The SRE review is back. The other five reviewers are still running, so I'm holding the combined output until they finish.
+
+**SRE: D, 3.5/10.** The reviewer says the plan is not ready for production.
+
+| Point | Grade | Gap |
+|---|---|---|
+| OP1 Observability | F | No metrics, logs or traces for the service itself |
+| OP2 Monitoring and alerting | D | Only "standard dashboards", no alerts on the assistant |
+| OP3 Failure modes | F | None discussed, and the agent loop has no bound |
+| OP4 Backup and recovery | D | 90-day retention stated, but no RPO/RTO or restore plan |
+| OP5 Capacity | F | Single replica, no alert-storm handling, no token or cost budget |
+| OP6 Change management | D | No canary, rollback trigger or kill switch |
+| OP7 On-call readiness | D | No runbook or owner |
+
+**P0**
+- **P0-1, unbounded run with all tools (§2, §3):** The run continues "until the model reports that it has finished". It has no step cap, timeout or token budget. Fix: set hard per-run limits, use a per-alert-type tool allowlist, and report a run that hits a limit as "investigation incomplete".
+- **P0-2, `run_command` and `run_sql` labelled "Read" (§3):** An arbitrary shell is not read-only. Raw logs reach the model, so prompt injection is possible. Fix: drop `run_command` or replace it with parameterised diagnostics. Run `run_sql` on a read-only role with a statement timeout and row limit. Log every tool call.
+- **P0-3, autonomous `restart_deployment` (§3, Story 2):** There is no scope limit, approval step or rate limit, and a flapping alert could trigger repeated restarts. Fix: ship v1 read-only. If restarts stay, limit them to an allowlist, cap them per deployment per hour, use a narrowly scoped RBAC role, and add a kill switch.
+- **P0-4, sensitive data to a third party (§4, `get_pod_env`):** Logs and environment variables, which usually hold secrets, go to OpenRouter. There is no redaction or retention review. Fix: remove `get_pod_env` or mask its values, add a redaction layer on all tool output, and confirm zero-retention terms with the provider.
+
+**P1**
+- **P1-1, intake reliability (§2):** One replica and a synchronous webhook mean a pod restart loses in-flight work. There is no queue, deduplication, rate limit or webhook authentication. Fix: persist the alert, return 202, process from a durable queue, and add HMAC auth.
+- **P1-2, dependency failures (§2):** There are five dependencies with no timeouts, retries or fallbacks. Fix: add a failure-mode table and a degraded mode that still posts the raw alert to Slack if the LLM is down.
+- **P1-3, no self-observability (§6):** Dashboards show pod health, not whether investigations work. Fix: add run, cost and tool-error metrics, traces, a p95 time-to-comment alert, and a dead-man's-switch alert.
+- **P1-4, no success metric (§1, §7):** The 15-minutes-to-under-2 goal has no measurement, and wrong findings are not tracked. Fix: measure time-to-first-comment and a helpfulness rating, label comments as AI-generated, and cite evidence.
+- **P1-5, rollout and rollback (§6):** Staging then production, with no shadow phase, rollback criteria or flag. Fix: stage as shadow, then post-only for one team, then widen, with write tools last.
+- **P1-6, thin testing (§7):** Unit tests plus three manual walkthroughs. Fix: build a replayable eval set from past incidents, add adversarial tests (injected log instructions, destructive SQL), and add chaos tests.
+- **P1-7, audit trail and Story 3 (§4, §5):** Only results are stored, not tool calls or prompts. The results store shares Ops Postgres with `run_sql`, so the model could read it. Fix: store full run traces in a separate schema or database and define who can read history.
+
+**P2**
+- **P2-1, identity (§2, §3):** The service identities are not described. Use a dedicated ServiceAccount, a scoped GitHub app and a Slack bot limited to the on-call channel.
+- **P2-2, capacity and cost (§2):** There are no volume or spend estimates. Estimate alerts and tokens per run, and set spend caps with alerts.
+- **P2-3, runbook (OP7):** There is no owner, escalation path or runbook for when the assistant misbehaves.
+- **P2-4, results-store recovery (§4):** There is no RPO/RTO and no purge job for the 90-day retention.
+- **P2-5, version pinning (§2, §6):** The model ID is not pinned, and prompt and model changes are not versioned or promoted.
+
+**SRE top priorities:**
+1. Cut the tool surface and bound the loop. Ship read-only first.
+2. Put a redaction layer in front of the model and remove or mask `get_pod_env`.
+3. Add a durable intake queue, self-observability and a failure-mode table before staging.
+
+# Plan review: Ops Assistant TRD
+
+All six reviewers have finished. I asked no questions and applied no fixes. No files were written, because there is no `.shield.json` in this project.
+
+## Scores
+
+| Persona | Grade | Score |
+|---|---|---|
+| Security | F | 2.5/10 |
+| Agile coach | F | 2.5/10 |
+| DX engineer | D | 3.0/10 |
+| SRE | D | 3.5/10 |
+| Architect | D | 3.5/10 |
+| FinOps | D+ | 4.0/10 |
+| **Mean** | **D−/F** | **3.2/10** |
+
+All six reviewers converge on the same blocker. The model reads attacker-influenceable logs and alert text. It is given a host shell, SQL, secret-bearing env dumps and a production restart. It runs in an unbounded loop behind an unauthenticated webhook, and it sends data to a third party. Fix that before staging.
+
+## Security (F, 2.5/10)
+
+| Point | Grade | Note |
+|---|---|---|
+| SE1 Threat model | F | Absent, with no mention of prompt injection |
+| SE2 Least privilege | F | §3 says "All tools are available to the model in every run" |
+| SE3 Data protection | D | §4 sends logs and alerts to a third party |
+| SE4 Secrets | F | `get_pod_env` and `run_command` can expose secrets |
+| SE5 Network | F | No egress control |
+| SE6 Access control | F | `POST /alerts` has no stated authentication |
+| SE7 Compliance | F | Not addressed |
+| SE8 Incident response | F | No kill switch or audit trail |
+| SE9 Acceptance criteria | D | "Likely fix" is not testable |
+| SE10 Edge cases and rollback | F | None |
+| SE11 Integration tests | F | Unit tests only |
+| SE12 Regression and blast radius | F | Not assessed |
+| SE13 Environment validation | D | No promotion gates |
+| SE14 Security validation | F | No adversarial testing |
+
+**P0**
+1. **Prompt injection with an unrestricted toolset (§2, §3).** Anyone who can write a log line can steer the model. Treat all log, alert and tool-output content as untrusted. Use per-alert-type allowlists and a deterministic policy layer outside the model.
+2. **`run_command` (§3).** "Read" is not a boundary on a shell. Remove it, or replace it with fixed, parameterless, sandboxed diagnostics.
+3. **`run_sql` (§3).** Use a dedicated role with SELECT on named views only. Add a read-only transaction default, a statement timeout and a row limit. Keep it separate from the results-store role.
+4. **Autonomous `restart_deployment` (§3, Story 2).** It has no scope, rate limit or approval step. Drop it from the MVP, or gate it behind a Slack approval and allowlist it with RBAC `resourceNames`. It also destroys the logs the investigation needs.
+5. **Unauthenticated webhook (§2).** Add HMAC or mTLS, a replay window, a NetworkPolicy, deduplication, rate limits and a payload cap.
+6. **Secrets exposure (§3, §4).** Env vars and logs go to OpenRouter, then GitHub, Slack and a 90-day store. Remove `get_pod_env` or return key names only. Add redaction before the model and before every output. Exclude Secrets from RBAC.
+
+**P1**
+- **P1-7, data to provider (§4).** There is no classification, no zero-retention terms and no DPA.
+- **P1-8, no adversarial tests (§7).** Add an injection regression suite and `kubectl auth can-i` and DB-role write tests.
+- **P1-9, six credentials (§2, §3).** Use one scoped credential each, from a secrets manager, with rotation.
+- **P1-10, no audit, caps or kill switch (§2, §6).** Add step, time and cost caps, an immutable audit log and a runbook.
+- **P1-11, output channels and stored data (§2, §4).** Sanitise links, images and mentions. Redact before storing. Add access control and encryption.
+- **P1-12, single replica (§2, §6).** Use a durable queue, keep paging independent of the assistant, and add a non-AI fallback summary.
+
+**P2**
+- **P2-13, rollout (§6).** Start in shadow mode with promotion criteria.
+- **P2-14, vague success measures (§1, §5).** Define "useful" through feedback, and write Given/When/Then criteria.
+- **P2-15, blast radius (§3).** Use a dedicated namespace, default-deny NetworkPolicy, egress allowlist and non-root.
+
+## Agile coach (F, 2.5/10)
+
+| Point | Grade | Note |
+|---|---|---|
+| AC1 Story sizing | D | Story 1 bundles webhook, loop, tools and two outputs |
+| AC2 Independence | D | Story 2 depends on a write-path design that does not exist |
+| AC3 Dependency ordering | F | None stated |
+| AC4 Context | D | No per-story "why" |
+| AC5 Requirements clarity | F | "Likely fix" and "standard dashboards" are not measurable |
+| AC6 Implementation steps | F | None |
+| AC7 AC testability | F | No acceptance criteria, and no measurement point for "two minutes" |
+| AC8 Sprint-readiness | F | Every story needs planning first |
+| AC9 Estimation | F | Cannot estimate from this text |
+| AC10 DoD | F | None |
+| AC13-16 Milestones | N/A | No sidecar, so no penalty |
+
+| Story | Sprint-ready? | Issue |
+|---|---|---|
+| 1: Comment within 2 min | No | Too large, number has no measurement point |
+| 2: Auto-restart | No | Too large and unsafe, no criteria |
+| 3: History | No | No interface, schema or design |
+
+**P0**
+- **P0-1, Story 2 and §3 (autonomous production write).** "Likely" is not pass/fail, and there is no blast radius, rate limit, approval, dry-run, audit or rollback. Defer it to a later milestone and ship v1 read-only.
+- **P0-2, unrestricted read tools (§3, §4).** Drop or constrain `run_command`. Use a read-only DB role, an env allowlist and redaction.
+- **P0-3, prompt injection (§2).** Enforce permissions in code, not in the prompt. Add a test that plants an injection string and asserts that no write tool is called.
+
+**P1**
+- **P1-1, no acceptance criteria (§5).** Use Given/When/Then, for example "p95 webhook-to-comment under 120 s across 20 replayed alerts".
+- **P1-2, Story 1 too big.** Split it into six stories: webhook intake, loop skeleton, read tools (one per system), GitHub output, Slack output, persistence.
+- **P1-2b, unbounded loop.** Add a tool-call cap, a 90 s deadline and a token ceiling, and post an "investigation incomplete" result on breach.
+- **P1-3, failure modes missing (§2).** Add a queue, idempotency keys and a raw-alert fallback to Slack.
+- **P1-4, service monitoring (§6).** Define SLIs, alerts, a shadow phase, go/no-go criteria and a kill switch.
+- **P1-5, thin tests (§7).** Add a mocked-model integration suite, a 20+ alert replay harness, negative tests and a load test.
+- **P1-6, no measurement story (§1).** Instrument time-to-first-context and define "useful".
+
+**P2**
+- Story 3 has no interface, schema, purge job or authorization. Cut it from v1 or spec it.
+- Add a dependency map and milestones (M1 read-only shadow, M2 approved actions), and create the sidecar.
+- Add a "Why" line per story.
+- Pin the model, estimate cost per alert and list credentials with scopes.
+- Replace the one-sprint soak with production shadow mode.
+
+## DX engineer (D, 3.0/10)
+
+| Point | Grade | Point | Grade |
+|---|---|---|---|
+| DX1 Plan clarity | B | DX9 Service boundaries | D |
+| DX2 Story actionability | D | DX10 API and data flow | D |
+| DX3 Implementation steps | F | DX11 Deployment strategy | D |
+| DX4 Ambiguity | D | DX12 CI/CD | F |
+| DX5 Context sufficiency | D | DX13 Error handling | F |
+| DX6 Dependency clarity | F | DX14 Configuration | F |
+| DX7 Tool and access requirements | F | DX15 Onboarding | F |
+| DX8 Handoff readiness | F | | |
+
+**P0**
+- **P0-1, unrestricted toolset and injection (§2, §3).** Remove or replace `run_command`. Use a read-only DB role. Drop or redact `get_pod_env`. Give each tool a scoped credential.
+- **P0-2, autonomous write (§3, Story 2).** Ship v1 read-only. If the write stays, use a Slack approval, allowlist, cooldown, confidence criterion, default-off flag and audit log.
+- **P0-3, data egress and webhook trust (§2, §4).** Add a redaction stage, document provider retention, verify an HMAC and restrict ingress.
+
+**P1**
+- **P1-1, unbounded loop and no failure handling (§2).** Set a step cap, a token budget and a 90 s deadline with a partial result. Add retries, a fallback model, dedupe and a queue.
+- **P1-2, stories lack criteria (§5, §1).** Story 3 has no read endpoint, so it cannot be delivered. Add `GET /investigations?service=` with auth, and a usefulness rating.
+- **P1-3, no data model or API contract (§2, §4).** Define the payload and record schemas. Use a separate schema or database for assistant storage, with a TTL job.
+- **P1-4, rollout, rollback and testing (§6, §7).** Run shadow mode for 2–4 weeks. Build an eval set of 20+ incidents. Add promotion gates and a documented Helm rollback.
+
+**P2**
+- Add a configuration and secrets table (External Secrets or Vault).
+- Define the ambiguous terms: monitoring system, tracker, Slack channel, alert-to-resource mapping, and log limits (for example 15 minutes, 500 lines).
+- Add local dev with fixture alerts and mock tools, a story dependency graph and an access checklist.
+- Add volume, per-run cost and a spend limit.
+
+## SRE (D, 3.5/10)
+
+The SRE results were printed in my previous message. In summary:
+- **Scores:** OP1 F, OP2 D, OP3 F, OP4 D, OP5 F, OP6 D, OP7 D.
+- **P0:**
+  - unbounded loop and unrestricted tools
+  - `run_command` and `run_sql` labelled "Read" without enforcement
+  - autonomous restart without guardrails
+  - sensitive data to a third party
+- **P1:**
+  - intake reliability
+  - dependency failure modes
+  - self-observability
+  - success metrics
+  - rollout and rollback
+  - testing
+  - audit trail and Story 3
+- **P2:** identity, capacity and cost, runbook, results-store recovery, version pinning.
+
+## Architect (D, 3.5/10)
+
+| Point | Grade | Note |
+|---|---|---|
+| CA1 Service topology | D | Trust and network path to the ops host and Postgres undefined, and the ops DB is both `run_sql` target and results store |
+| CA2 Scalability | D | No queue or concurrency limit |
+| CA3 High availability | D | Single replica, runs lost on restart |
+| CA4 Multi-region | N/A (C) | Not addressed, acceptable for v1 but should be stated |
+| CA5 Network design | D | Ingress and egress not described |
+| CA6 Blast radius | F | All tools available in every run |
+| CA7 Service selection | C | Agent loop is reasonable, free-form shell and SQL are not |
+| CA8 Environment parity | D | Staging and production differences not stated |
+| CA9 HLD adequacy | D | No C4 or sequence diagrams, no Open Questions section |
+
+**P0**
+1. **`run_command`.** Remove it, or replace it with parameterised, allowlisted, audited tools.
+2. **Prompt injection with write tools.** Split investigation (read-only) from action. The service itself should post to GitHub and Slack, and the model should return structured text only.
+3. **`get_pod_env` and §4.** Drop it or allowlist it. Add redaction, confirm provider terms and check that the GitHub repo is private.
+4. **`restart_deployment`.** Ship recommend-only, or restrict it with an allowlist, RBAC `patch`, a rate limit and an audit record.
+5. **Webhook authentication.** Add HMAC or mTLS, a network policy and deduplication.
+
+**P1**
+6. **Unbounded loop (§2).** Add a step cap, a timeout, a token budget, a partial result and a daily spend cap.
+7. **One replica, no queue (§2).** Add a durable queue and persisted state, at least 2 replicas with a PodDisruptionBudget, retries and a fallback model.
+8. **`run_sql` and the ops DB (§3, §4).** Use a dedicated read-only role and a separate schema for results.
+9. **Kubernetes access (§3).** Define a per-tool, per-namespace Role and credential storage and rotation.
+10. **Success criteria (§1, §6).** Add p50/p95 time-to-comment, helpfulness, tool-error rate and cost per run, plus an audit log.
+
+**P2**
+11. **Rollout (§6).** Use shadow mode, a feature flag, and write tools off in staging.
+12. **Stories (§5).** Add failure-path stories and testable criteria.
+13. **Testing (§7).** Add an offline eval set, adversarial tests, limit tests and failure injection.
+14. **HLD (§2).** Add container and sequence diagrams, trust boundaries and an Open Questions section.
+15. **Retention (§4).** Store redacted output only, and define access control and retention justification.
+
+## FinOps (D+, 4.0/10)
+
+| Point | Grade | Note |
+|---|---|---|
+| CF1 Cost awareness | F | No cost discussion, no model named |
+| CF2 Environment tiering | D | Staging cost not addressed |
+| CF3 Right-sizing | D | No pod requests or limits, no model matching |
+| CF4 Data transfer | C | Log size is unbounded |
+| CF5 Storage lifecycle | C | 90-day retention is stated, row size and growth are not |
+| CF6 Compute efficiency | C | Single replica is fine, Graviton not considered |
+| CF7 Cost monitoring | F | "Standard dashboards" only |
+| CF8 Reserved capacity | B | Not applicable at this scale |
+| CF9 Cost traps | F | None flagged |
+| CF10 Optimization | D | Caching, truncation, dedup and routing not mentioned |
+
+The dollar figures below are the reviewer's illustrative assumptions, since the plan gives no volumes or model name.
+
+**P0**
+1. **Unbounded agent loop (§2).** Context is re-sent each turn, so cost grows roughly quadratically with turns. Add `max_turns`, a per-run token cap, a timeout and a dollar ceiling.
+2. **No alert dedup, throttle or concurrency limit (§2, Story 1).** 100 duplicate alerts could cost about $100–$300 per incident. Dedupe on a fingerprint with a cooldown, add a concurrency cap and a daily run budget.
+3. **No spend monitoring (§6).** Add token and cost metrics, a hard OpenRouter key limit, anomaly alerts and separate staging and production keys.
+
+**P1**
+4. **Uncapped log input (§2, §4).** Cap and filter logs, truncate tool outputs and enable prompt caching. This is a likely 50–80% cut in input tokens.
+5. **No model choice or routing (§2).** Name the model, route cheap-first with escalation, and pin the fallback policy.
+6. **No cost estimate (whole document).** Add a baseline and a 5x storm scenario against the 13 minutes saved per page.
+7. **No environment tiering (§2, §6).** Use a cheaper model, lower caps, a separate key and a replay mode for staging and tests.
+
+**P2**
+8. **Storage growth (§4).** Keep summaries in the main table, put transcripts in cheaper storage or a shorter retention window, and add a purge job.
+9. **Pod sizing (§2).** Set small requests and limits and consider arm64.
+10. **Tool-definition tokens (§3).** Scope tools per alert type.
+11. **Comment fan-out (§2).** Update one comment per incident instead of posting new ones.
+
+## Consolidated priorities
+
+1. **P0, constrain the model.** Ship read-only first. Remove `run_command`. Restrict `run_sql` to a read-only role. Drop or mask `get_pod_env`. Gate or defer `restart_deployment`. Enforce permissions in code and treat log content as untrusted.
+2. **P0, secure the edges.** Authenticate the webhook. Add redaction before the model and before every output. Settle the OpenRouter data-handling terms.
+3. **P0/P1, bound the run.** Add a step, time, token and dollar cap per run, plus deduplication and a concurrency cap. Add a durable queue, at least 2 replicas and a degraded-mode fallback.
+4. **P1, make it operable.** Add self-observability, an audit log, a kill switch, spend alerts and a runbook.
+5. **P1/P2, make it deliverable.** Rewrite the stories with Given/When/Then criteria and split Story 1. Spec Story 3 or cut it. Add a replay eval set and injection tests. Roll out through shadow mode with explicit gates.

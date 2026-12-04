@@ -45,3 +45,12 @@ cases:
     expect:
       verdict:
         - "Not Ready"
+
+  # ai-engineer is a core persona (weight 1.0): (4*1.0 + 1*0.7)/1.7 = 2.76.
+  # A 0.7 weight would give 2.50, so the composite pins the weight.
+  - name: ai-engineer-weighted
+    fixture: fixtures/ai-engineer-weighted
+    expect:
+      verdict:
+        - "composite 2.76"
+        - "blocked by 1 P0"
