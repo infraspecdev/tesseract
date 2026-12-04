@@ -103,7 +103,9 @@ if [ -n "$PROJECT_NAME" ]; then
   # Build domain-specific skill guidance
   DOMAIN_SKILLS="Use skills from: general/"
   DOMAIN_SKIP=""
-  ALL_DOMAINS="terraform atmos github-actions backend kubernetes ai-agents"
+  # Skippable domains only. backend, kubernetes and ai-agents are detected from
+  # markers/file types at review time, so they are never listed as "skip".
+  ALL_DOMAINS="terraform atmos github-actions"
 
   IFS=',' read -ra ACTIVE_DOMAINS <<< "$(echo "$DOMAINS" | tr -d ' ')"
   for d in "${ACTIVE_DOMAINS[@]}"; do

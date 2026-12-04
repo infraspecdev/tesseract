@@ -163,7 +163,7 @@ After each step passes its test:
   - `*.java` / `*.kt` / `*.py` / `*.ts` / `*.js` / `*.go` → `shield/skills/backend/*/SKILL.md`
   - `*.yaml` (K8s manifests) → `shield/skills/kubernetes/*/SKILL.md`
   - `.github/workflows/*.yml` → `shield/skills/github-actions/*/SKILL.md`
-- If the step's changed files are on the LLM surface (model call sites, tool definitions, agent loop, prompt templates, or run entry points in a module whose manifest declares an LLM/agent SDK such as `openai`, `anthropic`, `langchain*`, `mcp`), also run the `ai-engineer` agent in `app-code` mode on the changed files only. Skip it for steps that touch no such file (docs, scripts, unrelated modules).
+- If the step's changed files are on the LLM surface (model call sites, tool definitions, agent loop, prompt templates, or run entry points in a module whose manifest declares an LLM/agent SDK such as `openai`, `anthropic`, `langchain*`, `mcp`), also run the `ai-engineer` agent in `app-code` mode on the changed files only. Skip it for steps that touch no such file (docs, scripts, unrelated modules). The full marker table lives in `shield/agents/ai-engineer.md`.
 - Use the LLM's judgment to pick which skills are applicable to the file. Skip skills that don't apply (e.g., spring-security on a controller file).
 - This is NOT a full agent review — keep it focused on what changed in this step. Don't run a comprehensive multi-skill audit; that happens at /review.
 - If the file's domain has no matching skill, fall back to general code-quality judgment.

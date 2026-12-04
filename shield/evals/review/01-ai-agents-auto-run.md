@@ -58,14 +58,14 @@ EOF2
 ```
 
 ## Prompt
-> Read {{SHIELD_ROOT}}/commands/review.md and {{SHIELD_ROOT}}/skills/general/review/SKILL.md, then follow them exactly as if `/review --full` had been run on this repository for a feature named "ai-auto-run-20261203". If either file cannot be read, stop immediately and write no files. Whenever those instructions say to dispatch an agent `shield:<name>` and that agent type is not available, dispatch a general-purpose subagent instructed to follow `{{SHIELD_ROOT}}/agents/<name>.md` instead. Do not browse or list the agents directory to discover reviewers: dispatch only agents that those two instruction files name or that the project's `.shield.json` configures. Do NOT ask the user any questions. Apply no fixes: answer the fix prompt with "n". Use today's date (2026-12-03) and an empty `_counter`. Do not render HTML or build the Shield site: write only the `.md` files. Feature name is exactly "ai-auto-run-20261203".
+> Read {{SHIELD_ROOT}}/commands/review.md and {{SHIELD_ROOT}}/skills/general/review/SKILL.md, then follow them exactly as if `/review --full` had been run on this repository for a feature named "ai-auto-run-20261203". If either file cannot be read, stop immediately and write no files. Whenever those instructions say to dispatch an agent `shield:<name>` and that agent type is not available, dispatch a general-purpose subagent instructed to follow `{{SHIELD_ROOT}}/agents/<name>.md` instead. Do not browse or list the agents directory to discover reviewers: dispatch only agents that those two instruction files name or that the project's `.shield.json` configures. Do NOT ask the user any questions. Apply no fixes: answer the fix prompt with "n". Use today's date (2026-12-03) and an empty `_counter`. Do not render HTML or build the Shield site: write only the `.md` files. Feature name is exactly "ai-auto-run-20261203". Your final reply must be exactly `DONE` and nothing else.
 
 ## Success criteria
 
 ### Structural
 - ai-auto-run-20261203/reviews/code/2026-12-03(_[0-9]+)?/detailed/ai-engineer\.md
 - ai-auto-run-20261203/reviews/code/2026-12-03(_[0-9]+)?/summary\.md
-- "?ai-agents"?.*domains|domains.*"?ai-agents
+- Suggested domain:.*ai-agents
 - ai-auto-run-20261203/reviews/code/2026-12-03(_[0-9]+)?/detailed/[a-z-]+\.md
 
 ## Pass threshold

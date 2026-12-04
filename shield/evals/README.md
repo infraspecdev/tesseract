@@ -180,6 +180,15 @@ If a `results/<name>.txt` is missing, the runner reports `SKIP` and tells you ho
 5. Grade:                           ./run-evals.sh expected/finops-analyst-terraform.yaml
 ```
 
+### Recapturing the `ai-engineer` snapshots
+
+`results/ai-engineer-code.txt` and `results/ai-engineer-plan.txt` must be captured without leaking the answer key:
+
+- Run from a neutral copy of the fixture (for example `ops-assistant/` with no `.shield.json`; `plan.md` copied to a neutral name such as `ops-assistant-trd.md`), never from the `inputs/` path, whose name hints at the planted flaws.
+- Add only the agent and its three skills (`--add-dir`), run headless: `claude --print --restricted --tools Read,Glob,Grep`.
+- Never expose `expected/` (the criteria) to the run.
+- Keep the capture header (mode, fixture copy, date, command) at the top of the results file.
+
 ### Criteria file format (YAML)
 
 ```yaml

@@ -52,7 +52,7 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 1. Resolve scope per the usage rules above
 2. Invoke the `ai-engineer` agent in `app-code` mode with the resolved scope
 3. The agent detects AI modules by walking up to the nearest manifest, maps the LLM surface, and runs its checks — see `shield/agents/ai-engineer.md` for full agent behavior. It dispatches no other agents and this command adds no specialists
-4. If the agent reports "no LLM usage detected": write `{review_summary}` stating "No LLM usage detected", write no `{review_detailed}` file, and stop
+4. If the agent reports "no LLM usage detected": write `{review_summary}` stating "No LLM usage detected", write no `{review_detailed}` file, skip steps 5–6, and continue at step 7 (summary, manifest and index still run)
 5. Otherwise write the agent's report to `{review_dir}/detailed/ai-engineer.md` (`{review_detailed}`, agent=ai-engineer)
 6. Applied fixes logged to `{review_dir}/changes.md` (side-artifact)
 7. **Write `{review_summary}`, `{review_detailed}`, and the changes log to the paths above**

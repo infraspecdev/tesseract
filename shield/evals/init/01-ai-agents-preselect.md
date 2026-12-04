@@ -27,7 +27,7 @@ EOF2
 ```
 
 ## Prompt
-> Follow the setup steps defined in {{SHIELD_ROOT}}/commands/init.md (read that file first) for this repository, non-interactively. Do NOT ask the user any questions: accept every default and every suggested or pre-selected domain. Skip PM setup, skip installing `uv`, and skip anything outside the project directory (do not write anything under the home directory). Write only `.shield.json` in the project and nothing else. If the referenced file cannot be read, stop and write no files.
+> Follow the setup steps defined in {{SHIELD_ROOT}}/commands/init.md (read that file first) for this repository, non-interactively. Do NOT ask the user any questions: accept every default and every suggested or pre-selected domain. Skip PM setup, skip installing `uv`, and skip anything outside the project directory (do not write anything under the home directory). Write only `.shield.json` in the project and nothing else. If the referenced file cannot be read, stop and write no files. Your final reply must be exactly `DONE` and nothing else.
 
 ## Success criteria
 

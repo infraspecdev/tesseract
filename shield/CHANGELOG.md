@@ -21,8 +21,10 @@
 - `/plan-review` selects `ai-engineer` on agent keywords or when `ai-agents` is active.
 - `/review` runs the AI reviewer automatically when LLM usage markers are found.
 - `/implement` per-step review picks `ai-engineer` for steps touching LLM call code.
-- `/shield init` and the session-start hook offer `ai-agents` when the manifest
-  declares an LLM framework.
+- `/shield init` and the session-start hook offer `ai-agents`; the hook
+  advertises the domain and `/review-ai` but does no manifest detection (LLM usage
+  is detected by the reviewer). The hook's skip list never includes `backend/`,
+  `kubernetes/` or `ai-agents/`, since those are detected from markers at review time.
 
 ### Known gaps
 - `/review` does not run `backend-engineer`, so on an agent repo it gives no generic

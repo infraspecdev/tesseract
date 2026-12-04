@@ -305,7 +305,7 @@ assert \"shield init\" in ctx.lower(), f\"init suggestion not in context: {ctx}\
 '
 "
 
-# ai-agents domain + review commands advertised; skip list follows active domains
+# ai-agents domain + review commands advertised; marker-detected domains never skipped
 run_test_verbose "session-start lists ai-agents domain and /review-ai" bash -c "
 TMPDIR=\$(mktemp -d)
 trap 'rm -rf \$TMPDIR' EXIT
@@ -321,7 +321,8 @@ done
 SKIP_AI=\$(echo \"\$AI\" | grep 'Skip skills from' || true)
 case \"\$SKIP_AI\" in *ai-agents/*) echo 'ai-agents/ skipped for ai project'; exit 1;; esac
 SKIP_TF=\$(echo \"\$TF\" | grep 'Skip skills from' || true)
-case \"\$SKIP_TF\" in *ai-agents/*) ;; *) echo 'ai-agents/ not skipped for terraform project'; exit 1;; esac
+case \"\$SKIP_TF\" in *ai-agents/*|*backend/*|*kubernetes/*) echo 'marker-detected domain listed under skip for terraform project'; exit 1;; esac
+case \"\$SKIP_TF\" in *atmos/*) ;; *) echo 'atmos/ not skipped for terraform project'; exit 1;; esac
 "
 echo ""
 

@@ -45,7 +45,7 @@ digraph persona_selection {
 
 - **Always include** DX Engineer + Agile Coach when plan contains stories
 - **Include** any agent with 2+ trigger keyword matches
-- **Minimum 3** agents — backfill by trigger count if needed
+- **Minimum 3** agents — backfill by trigger count if needed (never backfill `ai-engineer`; it is selected only by its keywords or the `ai-agents` domain)
 - **Include** `ai-engineer` on 2+ of its trigger keywords: LLM, prompt, prompt injection, tool calling, function calling, MCP, RAG, embedding, vector store, Claude, GPT, OpenAI, Anthropic, OpenRouter, LangGraph, LangChain, Pydantic AI, autonomous, copilot, chatbot, guardrail, agent loop. Bare "agent" and "model" are NOT keywords (they collide with "build agent", "data model")
 - **Force-include** `ai-engineer` whenever `ai-agents` is in the `.shield.json` `domains`, regardless of keyword count. If the plan has no AI component the agent grades `N/A` (see `scoring.md`)
 - **Include** product-manager when plan contains user-facing features, product decisions, or scope trade-offs (matched via trigger keywords)
