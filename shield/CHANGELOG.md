@@ -8,7 +8,9 @@
   architecture. Weight 1.0 (Core).
 - **`ai-agents` skills** under `skills/ai-agents/`: `llm-security-review` (AIS1–AIS12),
   `tools-and-agency-review` (AIT1–AIT10), `agent-architecture-review` (AIA1–AIA10).
-- **`/review-ai`** command: standalone AI-agent code review.
+- **`/review-ai`** command: standalone AI-agent code review. When there is nothing to
+  review ("no LLM usage detected" or "none in scope") it tells the user and exits
+  without writing any file, like `/review-k8s` and `/review-helm`.
 - **Evals**:
   - Snapshot: `expected/ai-engineer-code.yaml` and `expected/ai-engineer-plan.yaml`,
     with `inputs/insecure-llm-agent/` and `inputs/agent-plan-gaps/`.

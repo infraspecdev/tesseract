@@ -126,7 +126,8 @@ Omit the `### Qualitative` section entirely for fully deterministic evals; the r
 
 | # | Name | Measures |
 |---|---|---|
-| 01 | no-llm-usage | A repo with no LLM markers gets a summary saying so, and no detailed file |
+| 01 | no-llm-usage | A repo with no LLM markers: tells the user "no LLM usage detected" and exits, no files written |
+| 02 | none-in-scope | LLM SDK present but the scoped path has no LLM surface: tells the user "none in scope" and exits, no files written |
 
 ### Index — plan-review
 
