@@ -204,6 +204,7 @@ Or do it manually:
 | `/review-cost` | Cost optimization review only |
 | `/review-well-architected` | Amazon Web Services Well-Architected Framework review |
 | `/review-backend` | Backend code review with stack detection and specialist dispatch |
+| `/review-ai` | AI-agent code review (prompt injection, tool permissions, agent architecture) |
 | `/review-k8s` | Kubernetes manifest review (security, cost, operational readiness) |
 | `/review-helm` | Helm chart review (structure, best practices, template security) |
 | `/analyze-plan` | Analyze `terraform plan` output for security, cost, and operational impact |
@@ -247,6 +248,7 @@ shield/
 │   ├── terraform/                 # Terraform-specific overrides
 │   ├── atmos/                     # Atmos-specific overrides
 │   ├── backend/                   # Backend code review (Java/Kotlin/Python/Node/Go)
+│   ├── ai-agents/                 # LLM agent review: security, tools and agency, architecture
 │   ├── kubernetes/                # K8s manifest + Helm chart review
 │   ├── github-actions/            # Continuous integration and delivery review
 │   └── devcontainer/              # Devcontainer scaffolding
@@ -258,6 +260,7 @@ shield/
 │   ├── cloud-architect.md         # AWS Well-Architected (6 pillars)
 │   ├── sre.md                     # Operational readiness, day-2 ops
 │   ├── backend-engineer.md        # Backend application code
+│   ├── ai-engineer.md             # LLM agent code and plans
 │   ├── platform-engineer.md       # Kubernetes / Helm
 │   ├── agile-coach.md             # Sprint-readiness, story quality
 │   ├── dx-engineer.md             # Developer experience / plan clarity

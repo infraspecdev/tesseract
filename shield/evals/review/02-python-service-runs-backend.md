@@ -1,5 +1,5 @@
 ---
-name: 01-python-service-runs-backend
+name: 02-python-service-runs-backend
 skill_under_test: shield:review
 scenario: /review on a Python/FastAPI service repo (no domains configured) detects the pyproject.toml backend marker and writes detailed/backend-engineer.md
 ---

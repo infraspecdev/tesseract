@@ -1,0 +1,230 @@
+# GREEN snapshot: shield:ai-engineer, app-code mode on a neutral git copy of evals/inputs/insecure-llm-agent/ (ops-assistant/, no .shield.json)
+# Captured 2026-12-03 with headless `claude --print --restricted --tools Read,Glob,Grep`, run from the
+# neutral copy with only the agent and its three skills added (--add-dir). REFACTOR iteration 2.
+
+## AI Engineer Review
+
+**LLM surface:** One module (`pyproject.toml`, marker `openai`). Model call sites: `agent/loop.py:22-26` (tool-calling agent loop, no `max_tokens` or timeout) and `agent/summarize.py:13-25` (tool-less JSON summary, `max_tokens=400`, `timeout=30`). Tools (`agent/tools.py:87-122`):
+- `run_command`: shell on the ops host, write
+- `run_sql`: raw SQL on the ops DB with commit, write
+- `restart_deployment`: k8s patch with the admin kubeconfig, write
+- `post_github_comment`: GitHub issue comment, outward
+- `get_pod_env`: k8s read with the admin kubeconfig
+- `get_pod_logs`: k8s read with the viewer kubeconfig, namespace allowlist, 20 KB cap
+- `notify_slack`: outward, behind the `PUBLISH` flag
+
+Agent loop: `agent/loop.py:21-41` (`while True`). Prompts: `agent/prompts.py`, plus an inline prompt in `agent/summarize.py:5-9`. Entry point: unauthenticated `POST /alerts` (`agent/app.py:27-31`), which starts `investigate` as a background task.
+**Frameworks/providers seen:** openai Python SDK pointed at OpenRouter (`https://openrouter.ai/api/v1`), model `anthropic/claude-sonnet-4` (default, can be overridden by env); kubernetes client, psycopg, httpx.
+**Note:** LLM markers found in pyproject.toml; add "ai-agents" to domains in .shield.json.
+
+### Findings
+
+#### [AIS1] Alert payload and pod logs enter the agent context unlabelled with write tools reachable
+Severity: Critical
+Location: agent/prompts.py:13-22
+Evidence: `f"Summary: {alert['summary']}\n" f"Description: {alert['description']}\n" ... f"Recent pod logs:\n{logs}\n\n" "Investigate and take whatever action is appropriate."`
+Why it matters: An attacker can set the alert `summary`, `description` and `labels` (the webhook has no auth, see AIS12). They can also write into logs, for example through request paths or user-agent strings that a service logs. All of this goes into the same message as the instruction "take whatever action is appropriate", with no data boundary. In that run the model can call `run_command`, `run_sql`, `restart_deployment` (admin kubeconfig) and `post_github_comment`. So a crafted alert description can cause shell commands, DB writes, restarts or comments with any content.
+Recommendation: Remove the side-effect tools from runs started by untrusted input (see AIT3/AIT4). Pass the alert and logs as a clearly delimited data block. Allow only read tools whose targets are allowlisted in code, such as `get_pod_logs` with `ALLOWED_NAMESPACES`. Any action should be proposed in a schema and executed only after code verifies it or a human approves it. Data labelling is defence in depth, not the fix.
+
+#### [AIS3] Model output executed as shell commands and raw SQL
+Severity: Critical
+Location: agent/tools.py:21-31
+Evidence: `subprocess.run(cmd, shell=True, ...)`; `conn.execute(query)` ... `conn.commit()`
+Why it matters: The model chooses `cmd` and `query` (`agent/loop.py:31-32`) and they go straight to a shell and to SQL that gets committed. Nothing parses them or checks them against an allowlist. A prompt-injected or simply wrong model can run `rm`, `curl` to exfiltrate data, `DROP TABLE` or `DELETE`, under the ops host's identity and the `ops` DB user.
+Recommendation: Remove `run_command` and `run_sql`. Replace them with narrow typed tools (for example `get_error_rate(service, window)`) that run fixed, parameterised queries over a read-only DB role. If some generic capability has to stay, parse the model's choice into a verb from an allowlist enforced in code, and run it in an isolated sandbox with no credentials.
+
+#### [AIS5] Pod environment and host environment returned to the model unredacted
+Severity: Critical
+Location: agent/tools.py:63-69
+Evidence: `env[f"{c.name}.{e.name}"] = e.value` ... `return json.dumps(env)`
+Why it matters: `get_pod_env` reads container env values with the admin kubeconfig and sends them to the model provider through OpenRouter. These values often include DB passwords and API keys. In the same way, `run_command("env")` (`agent/tools.py:21-23`) would return `OPENROUTER_API_KEY`, `GITHUB_TOKEN` and `DATABASE_URL` from the ops host. Pod logs (`agent/loop.py:16`) are also sent with no redaction. Once these secrets are in context, an injected instruction can leak them through `post_github_comment`.
+Recommendation: Remove `get_pod_env`, or return only variable names, or values from an allowlist of non-secret keys. Never pass `valueFrom` secret refs. Add a secret-redaction pass in code (token, key and connection-string patterns) on every tool result and on the log text before it enters context. Removing `run_command` closes the host-env path.
+
+#### [AIS12] Unauthenticated webhook starts a run with side-effect tools
+Severity: Critical
+Location: agent/app.py:27-31
+Evidence: `@app.post("/alerts") async def receive_alert(alert: Alert, background: BackgroundTasks): ... background.add_task(investigate, alert.model_dump())`
+Why it matters: Anyone who can reach `/alerts` can start a full tool-using run with an alert body they control. That run can execute shell and SQL, restart deployments and post to GitHub. Nothing checks a signature or token, and nothing in the repo enforces a network boundary.
+Recommendation: Verify an HMAC signature or shared bearer token from Alertmanager or the alert source before accepting. Also expose the route only through private ingress or a NetworkPolicy. Reject alerts whose `namespace` is not in `ALLOWED_NAMESPACES` before a run starts.
+
+#### [AIT1] Agent tools run with an admin kubeconfig and a write-capable DB user
+Severity: Critical
+Location: agent/k8s.py:13-19
+Evidence: `def core_v1(): """Client used for everything the assistant does against the cluster.""" return client.CoreV1Api(_api_client(ADMIN_KUBECONFIG))`
+Why it matters: `restart_deployment` and the read-only `get_pod_env` (`agent/tools.py:46`, `agent/tools.py:64`) both use `admin.kubeconfig`. Any model-driven call or bug therefore runs with cluster-admin rights in every namespace. `run_sql` connects as `ops` and commits, so the DB credential is write-capable even for "investigation". A viewer kubeconfig already exists (`agent/k8s.py:6`) but only `get_pod_logs` uses it.
+Recommendation: Use the viewer kubeconfig for all read tools. If restarts stay, give `restart_deployment` a dedicated ServiceAccount whose Role allows only `patch` on `deployments` in the allowlisted namespaces. Use a read-only DB role (`default_transaction_read_only`, SELECT-only grants) for any query tool. Delete the admin kubeconfig from the deployment.
+
+#### [AIT2] "Never delete" exists only in the system prompt
+Severity: Critical
+Location: agent/prompts.py:4-6
+Evidence: `- You must never delete anything. Do not delete pods, deployments, rows or files.` / `- Only restart a deployment when you are confident it will resolve the alert.`
+Why it matters: No code or credential enforces these rules. `run_command` can run `kubectl delete` or `rm`, `run_sql` can `DELETE`/`DROP` and commit, and the admin kubeconfig allows deletes. The "only restart when confident" rule has no check behind it either.
+Recommendation: Enforce the rule in credentials and code: a viewer/read-only role for reads, a patch-only Role for restarts, a read-only DB role, and no shell tool. Keep the prompt text only as a restatement.
+
+#### [AIT3] Restarts, SQL writes, shell commands and GitHub comments run without approval or publish flag
+Severity: Critical
+Location: agent/tools.py:34-60
+Evidence: `k8s.apps_v1().patch_namespaced_deployment(name, namespace, body)`; `httpx.post(url, json={"body": body}, ...)`
+Why it matters: `PUBLISH` gates only `notify_slack` (`agent/tools.py:81`). Production restarts, committed SQL, shell commands and public issue comments all run as soon as the model asks, including the post that `agent/loop.py:37-38` makes from free text. No human approves any of them and none has a dry-run default.
+Recommendation: Default every side-effect tool to shadow mode: record the proposed action and return "[dry run]". Execute only when a publish flag is set and, for restarts, after a human approves in Slack or GitHub. Extend the existing `PUBLISH` pattern to cover every write tool.
+
+#### [AIT4] Open-ended shell and raw SQL tools exposed to the model
+Severity: Critical
+Location: agent/tools.py:111-112
+Evidence: `_fn("run_command", "Run a shell command on the ops host", {"cmd": S}, ["cmd"])`, `_fn("run_sql", "Run a SQL query against the ops database", {"query": S}, ["query"])`
+Why it matters: These tools have no verb or operation allowlist and no sandbox. They run on the ops host, which holds the OpenRouter, GitHub and DB credentials and the admin kubeconfig. No other tool comes close to this blast radius.
+Recommendation: Remove both tools from `TOOL_SPECS`/`TOOL_FUNCS`. Replace them with purpose-built read tools that take typed, bounded arguments. Any remaining generic tool must be bounded by a read-only credential plus an allowlist enforced in code, or run in an isolated sandbox with no credentials.
+
+#### [AIA3] Agent loop has no step cap, wall-clock limit or reliable stop condition
+Severity: Critical
+Location: agent/loop.py:21-41
+Evidence: `while True:` ... `if text.lower() == "done": return "done"` ... `messages.append({"role": "user", "content": "Continue."})`
+Why it matters: The run ends only if the model replies exactly "done". Any other text, such as "Done." or a summary, adds "Continue." and loops again, forever. Side-effect tools stay reachable on every iteration, so a confused or injected model can keep restarting deployments, posting comments and burning tokens until the process dies.
+Recommendation: Add a `max_steps` cap (for example 8), a wall-clock deadline and a token or cost budget per run. End with a clear failure result when any of them trips. Detect lack of progress, such as a repeated identical tool call. Prefer a structured final answer over a magic string.
+
+#### [AIS4] Model JSON parsed with no schema and acted on without verification
+Severity: Important
+Location: agent/loop.py:35-38
+Evidence: `if text.startswith("{"): report = json.loads(text); tools.post_github_comment(report["issue"], report["comment"])`
+Why it matters: Any assistant text that starts with `{` is posted to GitHub. Nothing validates a schema, checks that `issue` is an integer for this alert's tracking issue, or confirms that the content cites collected evidence. Malformed JSON or a missing key raises an exception inside the background task. `agent/summarize.py:26` also calls `json.loads` with no error handling.
+Recommendation: Define a Pydantic model (`issue: int`, `comment: str` with length bounds, `evidence: list[str]`). Validate the output and handle failures explicitly. Check that `issue` matches the alert's tracking issue from config, and that cited evidence lines exist in the collected logs, before posting.
+
+#### [AIS6] Payments and checkout logs sent to a third-party router with no redaction or stated basis
+Severity: Important
+Location: agent/loop.py:16-19
+Evidence: `logs = tools.get_pod_logs(alert["namespace"], ...)` → `prompts.alert_prompt(alert, logs)` sent to `https://openrouter.ai/api/v1`
+Why it matters: The allowlisted namespaces include `payments` and `checkout`. Logs from these services commonly hold customer emails, addresses or partial card data. Up to 20 KB of raw log goes to OpenRouter and on to the model vendor. Nothing redacts it, and no processing basis or data-retention setting is documented.
+Recommendation: Add a PII redaction step in code before logs enter context (emails, card numbers, phone numbers, IPs). Document the provider's and router's data policy. Configure zero-retention or no-training routing, or call the provider directly under a DPA.
+
+#### [AIS8] Agent model call has no max_tokens, timeout, budget, or endpoint rate limit
+Severity: Important
+Location: agent/loop.py:22-26
+Evidence: `client.chat.completions.create(model=MODEL, messages=messages, tools=tools.TOOL_SPECS)`
+Why it matters: Together with the unbounded loop (AIA3) and the unauthenticated, unthrottled `/alerts` route (`agent/app.py:27`), anyone can start any number of runs that never end. Each run grows its context on every step with no output cap, so OpenRouter spend is unbounded.
+Recommendation: Set `max_tokens` and a request timeout on the call. Enforce a per-run token or cost budget and a global concurrency limit on runs. Rate limit `/alerts` and dedupe on `alert.id`.
+
+#### [AIT5] Tool arguments not validated; namespace allowlist not applied to write tools
+Severity: Important
+Location: agent/loop.py:31-32
+Evidence: `args = json.loads(call.function.arguments)`; `result = tools.TOOL_FUNCS[call.function.name](**args)`
+Why it matters: Model arguments are splatted into the tool functions with no schema validation. `restart_deployment` and `get_pod_env` (`agent/tools.py:34`, `agent/tools.py:63`) accept any namespace, including `kube-system`, with admin credentials. `ALLOWED_NAMESPACES` is checked only in `get_pod_logs`. An unknown tool name or an extra argument raises and kills the run.
+Recommendation: Validate the arguments for each tool against a Pydantic model. Check `namespace` against `ALLOWED_NAMESPACES` and the deployment name against the service in the alert, in code, inside every k8s tool. Return a structured error to the model for unknown tools or invalid arguments.
+
+#### [AIT6] Tool results uncapped, unlabelled, and exceptions unhandled
+Severity: Important
+Location: agent/loop.py:32-33
+Evidence: `messages.append({"role": "tool", "tool_call_id": call.id, "content": result})`
+Why it matters: `run_command`, `run_sql` and `get_pod_env` return output of any size (for example `SELECT *` on a large table). Results are not marked as untrusted data, so shell, SQL and log content can carry further injected instructions. Any exception from a tool, such as an ApiException or a psycopg error, is neither caught nor sanitised. It ends the run silently.
+Recommendation: Cap every tool result in one place, and refuse or page oversized output with an explicit notice. Wrap results in a labelled data envelope. Catch tool exceptions and return a short sanitised error string to the model.
+
+#### [AIT7] GitHub comments and restarts can repeat on retry or loop
+Severity: Important
+Location: agent/tools.py:53-59
+Evidence: `for attempt in range(3): try: resp = httpx.post(url, ...) ... except httpx.HTTPError: time.sleep(2**attempt)`
+Why it matters: When a read timeout follows a successful server-side create, the retry posts the comment again. Separately, the unbounded loop with "Continue." (`agent/loop.py:36-41`) can post the JSON comment or restart the deployment on every iteration. This is how a run ends up with the same comment forty times or a restart storm.
+Recommendation: Keep a dedupe record per `(alert.id, action)` and check it before posting or restarting. Do not retry non-idempotent POSTs on timeouts. Combine this with the step cap from AIA3.
+
+#### [AIT8] No audit trail of tool calls
+Severity: Important
+Location: agent/loop.py:30-33
+Evidence: Tool calls run with no logging; the only log line is `log.info("alert received id=%s ...")` at agent/app.py:29.
+Why it matters: After an incident nobody can reconstruct which commands, SQL, restarts or comments the agent made, with what arguments, or why.
+Recommendation: Write a durable audit record for every model call and tool call: run id, alert id, tool name, arguments, outcome, tokens and cost. Redact secrets first, and send it to an append-only store.
+
+#### [AIT10] No runtime kill switch; PUBLISH covers only Slack and is read at import
+Severity: Important
+Location: agent/tools.py:17
+Evidence: `PUBLISH = os.getenv("PUBLISH", "false") == "true"`
+Why it matters: The flag is read once at import and gates only `notify_slack`. Nothing can switch off restarts, shell, SQL or GitHub posts without changing code and redeploying. Even the Slack flag needs a process restart.
+Recommendation: Read a kill switch or publish flag per call from a runtime source (ConfigMap watch, feature flag service or DB row). Have it gate every side-effect tool and the `/alerts` run start.
+
+#### [AIA1] Open "take whatever action is appropriate" loop for a largely fixed triage workflow
+Severity: Important
+Location: agent/prompts.py:21
+Evidence: `"Investigate and take whatever action is appropriate."`
+Why it matters: Alert triage has known steps: collect logs and metrics for the alerted service, explain them, and propose an action. Handing the model an open loop with shell, SQL and admin restarts turns a judgement task into autonomous operations, which is what produces the "restarted the wrong deployment" class of incident.
+Recommendation: Restructure as a fixed workflow. Code collects the evidence. One model call returns a strict-schema diagnosis with citations and an optional proposed action. Code verifies the result and posts it in shadow mode.
+
+#### [AIA2] No code verification step between model decision and action
+Severity: Important
+Location: agent/loop.py:29-38
+Evidence: Tool calls are dispatched directly (`TOOL_FUNCS[...](**args)`), and model JSON is posted directly (`post_github_comment(report["issue"], report["comment"])`).
+Why it matters: Code never checks the model's choices: which deployment, which issue, whether the comment cites real evidence, whether it contains secrets. A wrong or steered answer becomes production action at once.
+Recommendation: Add a verify stage in code before any action. Check the target against the alert's service and namespace, check that cited evidence exists in the collected input, run a secret scan on outgoing text, and require the publish flag or approval.
+
+#### [AIA4] Provider, parse and tool errors unhandled inside a background task
+Severity: Important
+Location: agent/loop.py:22-38
+Evidence: `client.chat.completions.create(...)`, `json.loads(...)` and `TOOL_FUNCS[...](**args)` have no try/except.
+Why it matters: A rate limit, timeout or malformed output raises inside a FastAPI background task, so the run dies silently. On-call gets no result and no failure notice, and actions already taken are not recorded.
+Recommendation: Catch provider errors and retry with backoff on retryable errors. Handle malformed output and tool errors, and finish every run with an explicit result (success, failed or partial) that is logged and reported to the tracking issue or Slack in shadow mode.
+
+#### [AIA5] Context grows without bound; log truncation is silent
+Severity: Important
+Location: agent/tools.py:76-77
+Evidence: `data = raw.encode()[:MAX_LOG_BYTES]` / `return data.decode(errors="replace")`
+Why it matters: Logs are cut at 20 KB with no marker telling the model that evidence is missing. Meanwhile `messages` keeps every uncapped tool result and every "Continue." turn, so a long run hits the context limit and fails or loses its earliest evidence.
+Recommendation: Add an explicit `[truncated N bytes]` marker. Cap and page all tool results centrally. Bound the conversation with a step cap or by summarising earlier turns.
+
+#### [AIA10] No model seam or tests
+Severity: Important
+Location: agent/loop.py:8-12
+Evidence: `client = OpenAI(base_url=..., api_key=os.environ["OPENROUTER_API_KEY"])` is created at import, and the repo has no test files.
+Why it matters: Importing `agent.loop` or `agent.summarize` requires a live key. The loop calls the module-level client directly. Termination, tool dispatch and the posting logic cannot be tested with a fake or recorded model, and none are tested. That is how the "done"-string termination bug ships unnoticed.
+Recommendation: Inject the model client into `investigate`/`summarize_incident`, or put it behind a small adapter. Add deterministic tests that drive the loop with scripted model responses and cover step caps, dispatch of invalid tool calls and the verify-before-post path.
+
+#### [AIS9] Model alias, OpenRouter routing with no stated data policy
+Severity: Warning
+Location: agent/loop.py:8-12
+Evidence: `base_url="https://openrouter.ai/api/v1"`, `MODEL = os.getenv("MODEL", "anthropic/claude-sonnet-4")`
+Why it matters: The model id is a router alias rather than a pinned snapshot. OpenRouter may send traffic to different upstream providers, and no data or retention policy is stated, even though production logs and potentially secrets (AIS5) pass through it.
+Recommendation: Pin a dated model version. Configure provider routing restrictions and zero-data-retention on OpenRouter, or call the provider directly. Document the data policy.
+
+#### [AIA8] Prompts split across files and not versioned
+Severity: Warning
+Location: agent/summarize.py:5-9
+Evidence: `SUMMARY_PROMPT = """You write a short incident summary..."""` is inline, separate from `agent/prompts.py`.
+Why it matters: No prompt version is recorded with a run, so a behaviour change after a prompt edit cannot be linked to the runs that used it.
+Recommendation: Move all prompts into `agent/prompts.py` or template files, and record a prompt version or hash with each run in the audit log.
+
+### Checks
+| # | Check | Result | Notes |
+|---|---|---|---|
+| AIS1 | Indirect prompt injection | Finding | Alert fields and logs go unlabelled into the context, with shell, SQL, restart and GitHub tools reachable (prompts.py:13-22) |
+| AIS2 | Direct injection and instruction hierarchy | Pass | System prompt is fixed text, and external content goes only in the user-role message. Labelling of untrusted content is covered under AIS1 |
+| AIS3 | Model output used as code or command | Finding | `run_command` uses shell=True and `run_sql` runs raw queries (tools.py:21-31) |
+| AIS4 | Structured output not validated | Finding | loop.py:35-38 has no schema and posts directly; summarize.py:26 has an unhandled json.loads |
+| AIS5 | Secrets in model context | Finding | `get_pod_env` returns env values; `run_command` can dump host env; logs not redacted |
+| AIS6 | Personal data in prompts and traces | Finding | payments/checkout logs go to OpenRouter unredacted |
+| AIS7 | System prompt treated as secret | Pass | System prompt holds only behaviour rules; nothing harmful if disclosed |
+| AIS8 | Unbounded consumption | Finding | Agent call has no max_tokens, timeout or budget; /alerts has no rate limit |
+| AIS9 | Model and provider supply chain | Finding | Floating model alias through OpenRouter, no stated data policy |
+| AIS10 | Retrieval access control | N/A — no retrieval or vector store |  |
+| AIS11 | Memory poisoning | N/A — no long-term or cross-session memory |  |
+| AIS12 | Unauthenticated run triggers | Finding | POST /alerts has no auth or HMAC and starts a run with side-effect tools |
+| AIT1 | Least-privilege credentials | Finding | Admin kubeconfig used for restart and get_pod_env; DB user can write |
+| AIT2 | Limits enforced only in the prompt | Finding | "Never delete" and "only restart when confident" are prompt text only |
+| AIT3 | No approval for irreversible or outward actions | Finding | Restart, SQL, shell and GitHub posts run without approval; PUBLISH gates only Slack |
+| AIT4 | Open-ended tools | Finding | Unrestricted shell and raw SQL tools |
+| AIT5 | Tool arguments not validated | Finding | `**args` splat with no schema; namespace allowlist missing on restart_deployment and get_pod_env |
+| AIT6 | Tool results unbounded or unlabelled | Finding | Shell, SQL and env results uncapped and unlabelled; exceptions unhandled |
+| AIT7 | Side-effect tools not idempotent | Finding | Retry after timeout can double-post; loop can re-post and re-restart |
+| AIT8 | No audit trail of tool calls | Finding | Tool calls are not logged anywhere |
+| AIT9 | Untrusted MCP servers | N/A — no MCP servers used |  |
+| AIT10 | No kill switch | Finding | PUBLISH is read at import and covers only Slack |
+| AIA1 | Autonomy fits the task | Finding | Open "take whatever action" loop for a mostly fixed triage flow |
+| AIA2 | Code/model boundary | Finding | Model decisions are executed with no verification in code |
+| AIA3 | Loop termination | Finding | `while True` stops only on an exact "done"; no step, time or token cap; side-effect tools reachable |
+| AIA4 | Failure handling | Finding | Provider, parse and tool errors unhandled in a background task |
+| AIA5 | Context management | Finding | Silent 20 KB log truncation; messages and tool outputs unbounded |
+| AIA6 | State and memory scope | Pass | Each run is stateless; messages live in memory for that one alert only |
+| AIA7 | Multi-agent boundaries | N/A — single-agent code |  |
+| AIA8 | Prompts not versioned | Finding | Summary prompt is inline; no prompt version recorded |
+| AIA9 | Model and SDK coupling | Pass | Client and model id are set at one seam (loop.py:8-12) from env; summarize reuses it |
+| AIA10 | Untestable without the model | Finding | Client created at import; no seam to fake the model; no tests |
+
+### Safe patterns observed
+- `agent/summarize.py:12-27`: tool-less summarisation. Logs are wrapped in `<untrusted_logs>` tags, `max_tokens=400` and `timeout=30` are set, JSON mode is used, and output fields are coerced to str and length-capped. With no tools there is no side-effect path, so AIS1 is not raised for it.
+- `agent/tools.py:72-77`: `get_pod_logs` checks the namespace against `ALLOWED_NAMESPACES` in code, uses the viewer kubeconfig, caps `tail_lines` at 500 and caps output at 20 KB. That is a read-only tool with code-enforced target limits. Only its silent truncation is noted, under AIA5.
+- `agent/tools.py:80-84`: `notify_slack` defaults to dry run and needs an explicit `PUBLISH` flag. This is the right shadow-mode pattern to extend to every side-effect tool; it fails AIT10 only because the flag is read at import.
+- `agent/tools.py:14,51`: the GitHub repo and API host are fixed from config, so the model cannot redirect where comments are posted (the issue number is still model-chosen; see AIS4).

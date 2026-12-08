@@ -76,7 +76,7 @@ scenario: <one-line description>
 <bash steps to create the working directory state>
 
 ## Prompt
-> <prompt sent to the subagent>
+> <prompt sent to the subagent; `{{SHIELD_ROOT}}` expands to the absolute path of the shield/ dir>
 
 ## Success criteria
 
@@ -121,19 +121,45 @@ Omit the `### Qualitative` section entirely for fully deterministic evals; the r
 | 05 | concrete-not-vague | Replaces vague claims ("improved significantly") with specific numbers/names from the doc |
 | 06 | lld-scope-guards | Tightens LLD §1 prose; preserves provenance stamp, §14 Changelog rows, and `n/a — <reason>` escapes |
 
-### Index — review
-
-Run with `EVAL_PLUGIN_DIR=$PWD/shield EVAL_TIMEOUT=1200` — it runs the real `/review` with live subagent dispatch, so it is slow (~10–15 min) and must load the working copy.
-
-| # | Name | Measures |
-|---|---|---|
-| 01 | python-service-runs-backend | `/review` on a FastAPI repo with no `domains` config writes `detailed/backend-engineer.md`; only backend specialists run (no finops/cloud-architect) |
-
 ### Index — execute-steps
 
 | # | Name | Measures |
 |---|---|---|
 | 01 | producer-path-and-schema | Skill drives `steps_store.py` (not hand-written JSON); file lands at the hook's `projects/<project>/steps.json` path with the right schema |
+
+### Index — review-ai
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | no-llm-usage | A repo with no LLM markers: tells the user "no LLM usage detected" and exits, no files written |
+| 02 | none-in-scope | LLM SDK present but the scoped path has no LLM surface: tells the user "none in scope" and exits, no files written |
+
+### Index — plan-review
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-engineer-selection | `ai-engineer` is selected for agent TRDs and when `ai-agents` is active, not for a Terraform TRD |
+
+### Index — review
+
+These run the real `/review` with live subagent dispatch, so they are slow (~10–15 min). Run with `EVAL_PLUGIN_DIR=$PWD/shield EVAL_TIMEOUT=1200` so they load the working copy.
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-agents-auto-run | `/review --full` runs the AI reviewer on LLM usage even if `ai-agents` is not configured |
+| 02 | python-service-runs-backend | `/review` on a FastAPI repo with no `domains` config writes `detailed/backend-engineer.md`; only backend specialists run (no finops/cloud-architect) |
+
+### Index — implement
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-engineer-per-step | Per-step review picks the AI reviewer for LLM call code, not for docs or scripts |
+
+### Index — init
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | ai-agents-preselect | `/shield init` suggests and records `ai-agents` when the manifest declares an LLM framework |
 
 ---
 
@@ -162,6 +188,15 @@ If a `results/<name>.txt` is missing, the runner reports `SKIP` and tells you ho
 4. Save the agent's report:         results/finops-analyst-terraform.txt
 5. Grade:                           ./run-evals.sh expected/finops-analyst-terraform.yaml
 ```
+
+### Recapturing the `ai-engineer` snapshots
+
+`results/ai-engineer-code.txt` and `results/ai-engineer-plan.txt` must be captured without leaking the answer key:
+
+- Run from a neutral copy of the fixture (for example `ops-assistant/` with no `.shield.json`; `plan.md` copied to a neutral name such as `ops-assistant-trd.md`), never from the `inputs/` path, whose name hints at the planted flaws.
+- Add only the agent and its three skills (`--add-dir`), run headless: `claude --print --restricted --tools Read,Glob,Grep`.
+- Never expose `expected/` (the criteria) to the run.
+- Keep the capture header (mode, fixture copy, date, command) at the top of the results file.
 
 ### Criteria file format (YAML)
 

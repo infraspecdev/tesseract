@@ -11,7 +11,7 @@ Why the orchestrator owns specialist dispatch: Claude Code subagents cannot spaw
 subagents, so `backend-engineer` dispatched via the Agent tool cannot reliably run
 its specialists itself. Dispatching them from `/review` is deterministic either way.
 
-Both runs: `EVAL_PLUGIN_DIR=$PWD/shield EVAL_TIMEOUT=1200 ./shield/evals/run-eval.sh review/01-python-service-runs-backend`
+Both runs: `EVAL_PLUGIN_DIR=$PWD/shield EVAL_TIMEOUT=1200 ./shield/evals/run-eval.sh review/02-python-service-runs-backend`
 (working-copy plugin, real `/review`, live subagent dispatch). Fixture: FastAPI
 `orders-api` with `pyproject.toml`, no `domains` in `.shield.json`.
 
@@ -36,11 +36,11 @@ and passed on RED; it was tightened to the allowlist so it discriminates.)
 ## GREEN (new skill)
 
 ```
-=== 01-python-service-runs-backend ===
+=== 02-python-service-runs-backend ===
   STRUCTURAL: 3/3
   COVERAGE:   5/5 agent files match a structural pattern
   THRESHOLD: 3 of 3 structural
-  RESULT: PASS 01-python-service-runs-backend
+  RESULT: PASS 02-python-service-runs-backend
 ```
 
 - Four agents dispatched: `backend-engineer`, `security-engineer`, `architect`, `sre`.

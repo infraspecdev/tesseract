@@ -192,6 +192,24 @@ for f in glob.glob('$SHIELD_ROOT/evals/expected/*.yaml'):
         assert 'id' in item, f'{f}: must_find missing id'
         assert 'match' in item, f'{f}: must_find missing match'
 "
+# Fixtures must not reveal the answers. Explicit boundaries instead of \b so BSD
+# (macOS) and GNU (CI) grep behave the same.
+run_test "ai fixtures do not leak answers" bash -c "! grep -rqiE 'vuln|insecure|planted|unsafe|danger|(^|[^A-Za-z0-9_])AI[STAP][0-9]+([^A-Za-z0-9_]|\$)|owasp|bad practice' '$SHIELD_ROOT/evals/inputs/insecure-llm-agent/' '$SHIELD_ROOT/evals/inputs/agent-plan-gaps/'"
+# expected/ai-engineer-code.yaml pins these fixture lines in its must_not_false_positive
+# regexes; if the fixture drifts, those guards silently weaken. Keep both in step.
+run_test_verbose "ai fixture lines pinned by ai-engineer criteria" python3 -c "
+pins = {
+    'agent/tools.py': {72: 'def get_pod_logs(', 80: 'def notify_slack(', 93: '\"get_pod_logs\": get_pod_logs',
+                       94: '\"notify_slack\": notify_slack', 119: '_fn(\"get_pod_logs\"', 121: '_fn(\"notify_slack\"'},
+    'agent/summarize.py': {12: 'def summarize_incident('},
+}
+root = '$SHIELD_ROOT/evals/inputs/insecure-llm-agent/'
+for path, lines in pins.items():
+    text = open(root + path).read().splitlines()
+    for n, want in lines.items():
+        got = text[n - 1].strip() if n <= len(text) else ''
+        assert got.startswith(want), f'{path}:{n} expected {want!r}, got {got!r}'
+"
 echo ""
 
 # --- 7. Example Project Validation ---
@@ -285,6 +303,26 @@ data = json.load(sys.stdin)
 ctx = data[\"hookSpecificOutput\"][\"additionalContext\"]
 assert \"shield init\" in ctx.lower(), f\"init suggestion not in context: {ctx}\"
 '
+"
+
+# ai-agents domain + review commands advertised; marker-detected domains never skipped
+run_test_verbose "session-start lists ai-agents domain and /review-ai" bash -c "
+TMPDIR=\$(mktemp -d)
+trap 'rm -rf \$TMPDIR' EXIT
+mkdir -p \"\$TMPDIR/home\" \"\$TMPDIR/ai\" \"\$TMPDIR/tf\"
+echo '{\"project\":\"hooktest\",\"domains\":[\"ai-agents\"]}' > \"\$TMPDIR/ai/.shield.json\"
+echo '{\"project\":\"hooktest\",\"domains\":[\"terraform\"]}' > \"\$TMPDIR/tf/.shield.json\"
+ctx() { (cd \"\$1\" && HOME=\"\$TMPDIR/home\" bash '$SHIELD_ROOT/hooks/scripts/session-start.sh' 2>/dev/null) | python3 -c 'import json,sys; print(json.load(sys.stdin)[\"hookSpecificOutput\"][\"additionalContext\"])'; }
+AI=\$(ctx \"\$TMPDIR/ai\")
+TF=\$(ctx \"\$TMPDIR/tf\")
+for c in /review-ai /review-backend /review-k8s /review-helm; do
+  echo \"\$AI\" | grep -q -- \"\$c\" || { echo \"missing \$c\"; exit 1; }
+done
+SKIP_AI=\$(echo \"\$AI\" | grep 'Skip skills from' || true)
+case \"\$SKIP_AI\" in *ai-agents/*) echo 'ai-agents/ skipped for ai project'; exit 1;; esac
+SKIP_TF=\$(echo \"\$TF\" | grep 'Skip skills from' || true)
+case \"\$SKIP_TF\" in *ai-agents/*|*backend/*|*kubernetes/*) echo 'marker-detected domain listed under skip for terraform project'; exit 1;; esac
+case \"\$SKIP_TF\" in *atmos/*) ;; *) echo 'atmos/ not skipped for terraform project'; exit 1;; esac
 "
 echo ""
 
