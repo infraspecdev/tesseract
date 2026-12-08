@@ -54,7 +54,12 @@ For skill-behavior tests. Each eval is a markdown file with Setup + Prompt + Suc
 
 # All evals in a folder
 ./shield/evals/run-eval.sh prd-docs
+
+# Test the working-copy plugin instead of the installed release
+EVAL_PLUGIN_DIR=$PWD/shield ./shield/evals/run-eval.sh review
 ```
+
+Without `EVAL_PLUGIN_DIR`, the dispatched `claude` uses whatever Shield version is installed, so a branch's skill edits are not exercised.
 
 Each eval prints structural and (if present) qualitative pass counts plus a `COVERAGE:` line showing how many agent-written files matched a structural pattern, then `RESULT: PASS|FAIL`. Aggregate summary at the end. Script exits 1 if any eval fails its threshold — usable as a CI gate. An eval fails if any agent-written file is unaccounted for (no structural pattern matches), unless that file is a derived global / side-artifact (`manifest.json`, `index.html`, `outputs/*`, `changes.md`).
 
@@ -137,9 +142,12 @@ Omit the `### Qualitative` section entirely for fully deterministic evals; the r
 
 ### Index — review
 
+These run the real `/review` with live subagent dispatch, so they are slow (~10–15 min). Run with `EVAL_PLUGIN_DIR=$PWD/shield EVAL_TIMEOUT=1200` so they load the working copy.
+
 | # | Name | Measures |
 |---|---|---|
 | 01 | ai-agents-auto-run | `/review --full` runs the AI reviewer on LLM usage even if `ai-agents` is not configured |
+| 02 | python-service-runs-backend | `/review` on a FastAPI repo with no `domains` config writes `detailed/backend-engineer.md`; only backend specialists run (no finops/cloud-architect) |
 
 ### Index — implement
 

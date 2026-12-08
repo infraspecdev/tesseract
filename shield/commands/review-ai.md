@@ -63,9 +63,9 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 
 ## Relationship to /review
 
-`/review` is comprehensive but does not yet run backend review. Until it does, pair `/review-ai` with `/review-backend` when reviewing an agent repo: `/review-ai` covers AI-specific concerns only (prompt injection, tool authority, agent loops, guardrails), while generic code quality, API design, database, dependency and app-security findings belong to `/review-backend`. The two commands share the same output writer and write to separate `detailed/` files.
+`/review` is comprehensive: on an agent repo it runs both `ai-engineer` and `backend-engineer` (with its specialists) in one pass. Use `/review-ai` when you want AI-specific feedback only (prompt injection, tool authority, agent loops, guardrails). Generic code quality, API design, database, dependency and app-security findings belong to the backend review (`/review` or `/review-backend`). The commands share the same output writer and write to separate `detailed/` files.
 
 ## Single-Agent Shortcuts
 
-- `/review-backend` — backend code review, the recommended companion to `/review-ai`
+- `/review-backend` — backend code review only (generic code, API, database)
 - `/review-security` — security reviewer only

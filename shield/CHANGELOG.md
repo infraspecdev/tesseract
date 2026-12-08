@@ -1,5 +1,31 @@
 # Shield — Changelog
 
+## 2.32.0 — 2026-12-08 — `/review` runs the backend domain
+
+### Fixed
+- **`/review` now runs backend review.** Step 4 (domain-specific review) dispatches the
+  `shield:backend-engineer` agent when `backend` is in `.shield.json` domains or any
+  in-scope file sits under a backend marker (`pyproject.toml`, `requirements.txt`,
+  `setup.py`, `Pipfile`, `package.json`, `go.mod`, `pom.xml`, `build.gradle*`,
+  `settings.gradle*`). Before, backend review only ran through `/review-backend`, and
+  `/review` picked `backend-engineer` only when auto-select happened to. Closes the
+  2.31.0 known gap: on an agent repo `/review` now runs `backend-engineer` (generic
+  code) alongside `ai-engineer` (AI-specific), with no need to pair commands.
+- **No duplicate specialists.** Under `/review`, step 6 dispatches `security-engineer`,
+  `architect`, and `sre` once each and tells `backend-engineer` to skip its own
+  Specialist Dispatch step (new edge-case row in `agents/backend-engineer.md`).
+- **No infra agents on app-only scope.** When no Terraform/Kubernetes/infra files are in
+  scope, `/review` no longer dispatches `finops-analyst`, `cloud-architect`, or
+  `platform-engineer`.
+
+### Added
+- **Eval** `shield/evals/review/02-python-service-runs-backend.md`: end-to-end `/review`
+  on a FastAPI repo must write `detailed/backend-engineer.md` plus only backend
+  specialists. RED→GREEN notes in `shield/evals/review/RED-GREEN.md`.
+- **`EVAL_PLUGIN_DIR`** in `shield/evals/run-eval.sh`: loads a plugin directory via
+  `--plugin-dir` so an eval exercises the working copy, not the installed release.
+  The runner also prints each eval's `WORKDIR`.
+
 ## 2.31.0 — 2026-12-03 — AI-agent review (Phase 1)
 
 ### Added

@@ -19,6 +19,15 @@ fi
 EVAL_TIMEOUT="${EVAL_TIMEOUT:-300}"
 EVAL_JUDGE_TIMEOUT="${EVAL_JUDGE_TIMEOUT:-90}"
 
+# Plugin under test. Set EVAL_PLUGIN_DIR to a plugin directory (e.g. the
+# working-copy `shield/`) to load it via `--plugin-dir` for the dispatch, so
+# the eval exercises the branch's skills instead of the installed release.
+# Unset = whatever plugins the `claude` CLI already has installed.
+_PLUGIN_ARGS=()
+if [[ -n "${EVAL_PLUGIN_DIR:-}" ]]; then
+  _PLUGIN_ARGS=(--plugin-dir "$EVAL_PLUGIN_DIR")
+fi
+
 # Portable timeout wrapper. GNU `timeout` ships on Linux; macOS has it only as
 # `gtimeout` (coreutils). If neither is present, run the command directly with
 # no timeout guard (and warn once) so the runner still works.
@@ -53,6 +62,7 @@ run_one() {
   echo "=== $name ==="
   local workdir
   workdir=$(mktemp -d)
+  echo "  WORKDIR: $workdir"
   # Parse setup, prompt, criteria from eval markdown (simple sectional split)
   python3 "$SCRIPT_DIR/_parse_eval.py" "$eval_file" "$workdir"
 
@@ -78,7 +88,7 @@ run_one() {
   # Wrap in `timeout` so a hung dispatch can't block the rest of the batch.
   local dispatch_rc=0
   _eval_timeout "$EVAL_TIMEOUT" \
-    claude --print --dangerously-skip-permissions --add-dir "$workdir" \
+    claude --print --dangerously-skip-permissions "${_PLUGIN_ARGS[@]+"${_PLUGIN_ARGS[@]}"}" --add-dir "$workdir" \
     --append-system-prompt "Your working directory for this task is $workdir. Resolve ALL relative file paths — both reads and writes — against $workdir. The .shield.json and all project files (docs/, research transcripts, etc.) are under $workdir. Always use absolute paths prefixed with $workdir when reading or writing any file." \
     <<<"$prompt" >"$workdir/output.txt" 2>"$workdir/output.err" || dispatch_rc=$?
   if [[ "$dispatch_rc" -eq 124 ]] || [[ "$dispatch_rc" -eq 137 ]]; then
