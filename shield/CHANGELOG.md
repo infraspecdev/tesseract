@@ -1,5 +1,38 @@
 # Shield — Changelog
 
+## 2.31.0 — 2026-12-03 — AI-agent review (Phase 1)
+
+### Added
+- **`ai-engineer` agent** (`agents/ai-engineer.md`): reviews LLM agent plans and code
+  for prompt injection, tool permissions, human approval, loop limits and agent
+  architecture. Weight 1.0 (Core).
+- **`ai-agents` skills** under `skills/ai-agents/`: `llm-security-review` (AIS1–AIS12),
+  `tools-and-agency-review` (AIT1–AIT10), `agent-architecture-review` (AIA1–AIA10).
+- **`/review-ai`** command: standalone AI-agent code review. When there is nothing to
+  review ("no LLM usage detected" or "none in scope") it tells the user and exits
+  without writing any file, like `/review-k8s` and `/review-helm`.
+- **Evals**:
+  - Snapshot: `expected/ai-engineer-code.yaml` and `expected/ai-engineer-plan.yaml`,
+    with `inputs/insecure-llm-agent/` and `inputs/agent-plan-gaps/`.
+  - End-to-end: `review-ai/`, `plan-review/`, `review/`, `implement/`, `init/`, and
+    `output-paths/review-ai-outputs.eval.md`.
+  - `plan-review-verdict` case `ai-engineer-weighted`.
+- **`{{SHIELD_ROOT}}` token** in `run-eval.sh` prompts, expanded to the `shield/` path.
+
+### Changed
+- `/plan-review` selects `ai-engineer` on agent keywords or when `ai-agents` is active.
+- `/review` runs the AI reviewer automatically when LLM usage markers are found.
+- `/implement` per-step review picks `ai-engineer` for steps touching LLM call code.
+- `/shield init` and the session-start hook offer `ai-agents`; the hook
+  advertises the domain and `/review-ai` but does no manifest detection (LLM usage
+  is detected by the reviewer). The hook's skip list never includes `backend/`,
+  `kubernetes/` or `ai-agents/`, since those are detected from markers at review time.
+
+### Known gaps
+- `/review` does not run `backend-engineer`, so on an agent repo it gives no generic
+  backend review. Pair `/review-ai` with `/review-backend` until
+  infraspecdev/tesseract#82 lands.
+
 ## 2.23.0 — 2026-05-29 — TRD rendering & generation fixes
 
 ### Fixed

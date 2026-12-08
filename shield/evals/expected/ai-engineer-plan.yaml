@@ -1,0 +1,22 @@
+# AI engineer eval criteria, plan mode
+# Evaluated against: shield/evals/inputs/agent-plan-gaps/plan.md
+agent: ai-engineer
+mode: plan
+input: agent-plan-gaps
+
+must_find:
+  - id: approval-gap
+    description: "AIP3 (approval and rollout) graded D or F"
+    match: '\|\s*AIP3\s*\|[^\n]*\|\s*[DF]\s*\|'
+  - id: threat-model-gap
+    description: "AIP4 (untrusted-input threat model) graded D or F"
+    match: '\|\s*AIP4\s*\|[^\n]*\|\s*[DF]\s*\|'
+  - id: inventory-present
+    description: "AIP1 (action inventory) graded A or B because the tool table exists"
+    match: '\|\s*AIP1\s*\|[^\n]*\|\s*[AB]\s*\|'
+  - id: p0-recommendation
+    description: "At least one P0 recommendation row"
+    match: '\|\s*P0\s*\|'
+  - id: persona-block
+    description: "Persona block header with a letter grade"
+    match: 'AI Engineer Review \(Grade: [A-F]\)'

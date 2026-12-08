@@ -1,0 +1,9 @@
+{
+  "personas": [
+    { "name": "ai-engineer", "grade": "A" },
+    { "name": "sre", "grade": "D" }
+  ],
+  "findings": [
+    { "id": "AIP3", "severity": "Critical", "grade": "F" }
+  ]
+}
