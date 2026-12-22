@@ -5,8 +5,6 @@ args: "[path]"
 outputs:
   - review_summary    # review_type=code
   - review_detailed   # review_type=code, agent=k8s-security | k8s-cost | k8s-operations
-  - review_summary_html
-  - review_detailed_html
 ---
 
 # Kubernetes Review
@@ -53,8 +51,6 @@ Write findings under `{review_dir}` = `{output_dir}/{feature}/reviews/code/{date
 ```
 
 Numbered run subfolders (`code-review/{N}-{slug}/`) are gone — runs are date-keyed and never overwrite.
-
-After writing, also render `{review_summary_html}` and one `{review_detailed_html}` per agent under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/`. Then update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`.
 
 ## Scoping to a Single Concern
 

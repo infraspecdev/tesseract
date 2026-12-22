@@ -5,8 +5,6 @@ args: "[path or scope]"
 outputs:
   - review_summary    # review_type=code
   - review_detailed   # review_type=code, multiple agents
-  - review_summary_html
-  - review_detailed_html
 ---
 
 # Review
@@ -25,8 +23,6 @@ This command writes the following registry-tracked paths (see `shield/schema/out
 |---|---|
 | `review_summary` | `{review_dir}/summary.md` |
 | `review_detailed` (per agent) | `{review_dir}/detailed/{agent}.md` |
-| `review_summary_html` | `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/summary.html` |
-| `review_detailed_html` | `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/detailed/{agent}.html` |
 
 The applied-fixes log `{review_dir}/changes.md` is a side-artifact (run history, not a deliverable) and is not in the registry. Source code itself lives outside `docs/shield/` and is therefore not covered by an `enhanced-*` deliverable (unlike PRD/plan reviews).
 
@@ -66,10 +62,8 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
    - Per-agent detailed findings written to `{review_dir}/detailed/<agent>.md` (i.e. `{review_detailed}` with `agent=<that-subagent-slug>`)
    - Applied fixes logged to `{review_dir}/changes.md`
 3. **Write `{review_summary}`, per-agent `{review_detailed}`, and the side-artifact changes log to the paths above**
-4. Render HTML — produce `{review_summary_html}` and one `{review_detailed_html}` per agent under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/` via render-markdown.sh
-5. After writing, update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`
-6. Present to user with options: apply all, select specific, skip, post to PM
-7. Apply selected fixes
+4. Present to user with options: apply all, select specific, skip, post to PM
+5. Apply selected fixes
 
 ## Single-Agent Shortcuts
 

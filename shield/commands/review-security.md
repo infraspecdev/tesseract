@@ -4,8 +4,6 @@ description: Run security-focused review with the security reviewer agent
 outputs:
   - review_summary    # review_type=code
   - review_detailed   # review_type=code, agent=security-engineer
-  - review_summary_html
-  - review_detailed_html
 ---
 
 # Security Review
@@ -42,5 +40,3 @@ Write findings under `{review_dir}` = `{output_dir}/{feature}/reviews/code/{date
 Numbered run subfolders (`code-review/{N}-{slug}/`) are gone — runs are date-keyed and never overwrite.
 
 5. Write `{review_summary}`, `{review_detailed}` (agent=security-engineer), and the side-artifact changes log to the paths above
-6. Render `{review_summary_html}` and `{review_detailed_html}` under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/`
-7. After writing, update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`

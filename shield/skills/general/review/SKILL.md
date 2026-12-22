@@ -15,11 +15,6 @@ All review output goes into a per-run, date-keyed folder under the feature's `re
 ├── changes.md                       ← applied-fixes log (side-artifact, written after step 9)
 └── detailed/
     └── <agent>.md                   ← {review_detailed} (one per dispatched agent)
-
-{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/  ← {review_outputs_dir}
-├── summary.html                     ← {review_summary_html}
-└── detailed/
-    └── <agent>.html                 ← {review_detailed_html} (one per agent)
 ```
 
 Where `{output_dir}` comes from `.shield.json` `output_dir` field (default `docs/shield`), `{feature}` is the feature folder name (`{feature-name}-YYYYMMDD`), `{date}` is today's ISO date (`YYYY-MM-DD`), and `{_counter}` is empty for the first run of the day or `_2`, `_3`, ... on same-day collisions. Numbered-run subfolders (`code-review/{N}-{slug}/`) are gone. Reviews never overwrite prior runs.
@@ -50,7 +45,7 @@ At startup, call execute-steps to register these steps. Execute them in order, u
 | 5 | AC verification | skip if no plan.json | No |
 | 6 | Merge + present findings | always | Yes |
 | 7 | Apply selected fixes | always | Yes |
-| 8 | Write summary + update manifest | always | Yes |
+| 8 | Write summary | always | Yes |
 
 ## Review Process
 
@@ -163,22 +158,7 @@ If an active story context exists (from the plan sidecar `{plan_json}` = `{outpu
 
 1. Apply selected fixes
 2. Write review summary to `{review_summary}` = `{review_dir}/summary.md` (exact path from Output Path section above)
-3. Render `{review_summary_html}` and each `{review_detailed_html}` under `{review_outputs_dir}` via the shared shell. For each markdown source (`summary.md` and every `detailed/<agent>.md`):
-   ```bash
-   "$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-     --md    {review_dir}/<source>.md \
-     --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-     --out   {review_outputs_dir}/<source>.html \
-     --assets-root "{output_dir}" \
-     --title "Review — {feature}"
-   ```
-   After every render in the batch completes, refresh the manifest-derived page assets once:
-   ```bash
-   uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"
-   ```
-   Do NOT write per-skill `*.shell.html` files — the shared shell at `$CLAUDE_PLUGIN_ROOT/templates/shell.html` owns DOCTYPE/head/nav/footer.
-4. After writing, update `{output_dir}/manifest.json` and regenerate `{output_dir}/index.html`
-5. Write `changes.md` in `{review_dir}` documenting applied fixes (side-artifact, not in registry):
+3. Write `changes.md` in `{review_dir}` documenting applied fixes (side-artifact, not in registry):
    ```markdown
    # Code Review Changes
 
@@ -188,7 +168,6 @@ If an active story context exists (from the plan sidecar `{plan_json}` = `{outpu
    |---|---------|------|--------------------|
    | 1 | <finding from summary> | <file:line> | <what was changed> |
    ```
-6. If any fixes were applied, re-render `{plan_html}` from the updated `{plan_md}` (via `/plan` rendering flow)
 
 ## Output Format
 

@@ -4,8 +4,6 @@ description: Run AWS Well-Architected Framework review across all 6 pillars
 outputs:
   - review_summary    # review_type=code
   - review_detailed   # review_type=code, agent=cloud-architect
-  - review_summary_html
-  - review_detailed_html
 ---
 
 # Well-Architected Review
@@ -46,6 +44,4 @@ Numbered run subfolders (`code-review/{N}-{slug}/`) are gone — runs are date-k
 4. Present pillar scores summary table
 5. Show overall verdict and top 3 remediation items
 6. Write `{review_summary}`, `{review_detailed}` (agent=cloud-architect), and the side-artifact changes log to the paths above
-7. Render `{review_summary_html}` and `{review_detailed_html}` under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/`
-8. After writing, update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`
-9. Ask user which fixes to apply
+7. Ask user which fixes to apply

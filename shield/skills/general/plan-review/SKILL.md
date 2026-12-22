@@ -19,12 +19,6 @@ All review output goes into a per-run, date-keyed folder under the feature's `re
 ├── enhanced-plan.md                  ← {review_enhanced} (enhanced plan with feedback applied)
 └── detailed/
     └── <agent>.md                    ← {review_detailed} (one per dispatched agent)
-
-{output_dir}/{feature}/outputs/reviews/plan/{date}{_counter}/  ← {review_outputs_dir}
-├── summary.html                      ← {review_summary_html}
-├── enhanced-plan.html                ← {review_enhanced_html}
-└── detailed/
-    └── <agent>.html                  ← {review_detailed_html} (one per agent)
 ```
 
 Where `{output_dir}` comes from `.shield.json` `output_dir` field (default `docs/shield`), `{feature}` is the feature folder name (`{feature-name}-YYYYMMDD`), `{date}` is today's ISO date (`YYYY-MM-DD`), and `{_counter}` is empty for the first run of the day or `_2`, `_3`, ... on same-day collisions. Numbered-run subfolders (`plan-review/{N}-{slug}/`) are gone. Reviews never overwrite prior runs.
@@ -67,7 +61,6 @@ At startup, call execute-steps to register these steps. Execute them in order, u
 | 4 | Parse grades; compute composite + verdict via `compute_plan_verdict.py` (P0-gate) — see Collection & Scoring | always | Yes |
 | 5 | Generate enhanced plan | always | Yes |
 | 6 | Write summary + detailed findings (gates 0a-0i flow in here as Critical/High findings) | always | Yes |
-| 7 | Update manifest | always | Yes |
 
 ### Step 1a: Detect prior PRD
 
@@ -86,7 +79,7 @@ folder self-contained for audit (reviews never overwrite prior runs). Mirrors `/
 The skill reads plan data from (in priority order):
 1. **Named plan sidecar** (`{plan_json}` = `{output_dir}/{feature}/plan.json`) — if name provided or only one feature exists. If multiple features exist and no name given, list them and ask.
 2. **Plan markdown sources** at feature root — the canonical TRD `{plan_trd_md}` = `{output_dir}/{feature}/trd.md` (preferred) AND `{plan_md}` = `{output_dir}/{feature}/plan.md`. Legacy `plan-architecture.md` is also accepted when present (back-compat with pre-2.20 plans).
-3. **HTML plan document** — `{plan_html}` / `{plan_trd_html}` (or legacy `{plan_arch_html}`) under `{output_dir}/{feature}/outputs/`; if only HTML exists, parse it for story content.
+3. **HTML-only plan from an older project** — `{output_dir}/{feature}/plan/{N}-{slug}/plan.html`, `{plan_html}`, `{plan_trd_html}` or `{plan_arch_html}`. Read it only when no sidecar or Markdown exists, and parse it for story content. <!-- render-check: allow -->
 4. **User-provided path** — explicit path argument.
 
 **Always start by checking for the plan sidecar at `{output_dir}/*/plan.json` and the canonical markdown sources at `{output_dir}/{feature}/plan.md`.** If no plans exist, ask the user for the plan location or check the project root.
@@ -421,27 +414,6 @@ Write to `{review_dir}` = `{output_dir}/{feature}/reviews/plan/{date}{_counter}/
 
 The summary should include a "Detailed Agent Findings" section linking to each detailed file.
 
-Render HTML to `{review_outputs_dir}` = `{output_dir}/{feature}/outputs/reviews/plan/{date}{_counter}/` via the shared shell. For each markdown source (`summary.md`, `enhanced-plan.md`, and every `detailed/<agent>.md`):
-
-```bash
-"$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-  --md    {review_dir}/<source>.md \
-  --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-  --out   {review_outputs_dir}/<source>.html \
-  --assets-root "{output_dir}" \
-  --title "Review — {feature}"
-```
-
-After every render in the batch completes, refresh the manifest-derived page assets once:
-
-```bash
-uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"
-```
-
-Do NOT write per-skill `*.shell.html` files — the shared shell at `$CLAUDE_PLUGIN_ROOT/templates/shell.html` owns DOCTYPE/head/nav/footer.
-
-After writing, update `{output_dir}/manifest.json` and regenerate `{output_dir}/index.html`.
-
 See `templates.md` for output formats and enhanced plan rules.
 
 ## User Review Gate
@@ -464,6 +436,6 @@ The user may also edit `{review_summary}`, ask for changes to specific recommend
 | Applying enhanced plan without user review | Always wait for Step 5 confirmation — never auto-apply |
 | Repeating scoring logic instead of referencing scoring.md | All grade math lives in `scoring.md` — reference it, don't inline it |
 | Writing to legacy `plan-review/{N}-{slug}/` path | Reviews land under `{review_dir}` = `{output_dir}/{feature}/reviews/plan/{date}{_counter}/` — date-keyed, no numbered runs |
-| Generating enhanced-plan.md in a different format than original | HTML in → HTML out, markdown in → markdown out |
+| Writing the enhanced plan as HTML | `{review_enhanced}` is always Markdown, even when the source plan is HTML |
 | Softening grades because the user is under time pressure | Grade what the plan SAYS — missing info is F regardless of deadline |
 | Giving partial credit for implied or assumed information | Grade only what is explicitly documented — "they probably meant X" is not in the plan |
