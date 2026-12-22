@@ -57,6 +57,8 @@ EOF
 - plan-review-test-20260522/reviews/plan/2026-05-22(_\d+)?/summary\.md
 - plan-review-test-20260522/reviews/plan/2026-05-22(_\d+)?/enhanced-plan\.md
 - plan-review-test-20260522/reviews/plan/2026-05-22(_\d+)?/detailed/.+\.md
+- plan-review-test-20260522/reviews/plan/2026-05-22(_\d+)?/source-plan\.md
+- plan-review-test-20260522/reviews/plan/2026-05-22(_\d+)?/grades\.json
 
 ## Pass threshold
-3 of 3 structural
+5 of 5 structural

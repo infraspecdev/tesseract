@@ -19,3 +19,28 @@ hide a gap.
   byte-identical to the new output.
 - **Render commands in the skills:** every source, target and title they name
   has a matching rule in `shield/scripts/site_pages.py`.
+
+## RED and GREEN
+
+Run on 2026-12-22 with `EVAL_PLUGIN_DIR`. RED loads Shield 2.32.0. GREEN loads
+this branch. "Extra files" are files no pattern in the eval expects. HTML and
+`manifest.json` count as extra since this change.
+
+| Eval | RED | Extra files in RED | GREEN | Extra files in GREEN |
+|---|---|---|---|---|
+| `plan-outputs` | FAIL | 8: 7 site files and `trd.md` | PASS 4/4 | 0 |
+| `prd-outputs` | FAIL | 7: site files and `manifest.json` | PASS 2/2 | 0 |
+| `prd-review-outputs` | FAIL | 8: site files and `manifest.json` | PASS 5/5 | 0 |
+| `plan-review-outputs` | FAIL | 11: 9 site files and `manifest.json`, `grades.json`, `source-plan.md` | PASS 5/5 | 0 |
+| `review-outputs` | PASS 2/2 | 0 | PASS 2/2 | 0 |
+| `prd-docs/05-end-to-end-render` | not run | – | PASS 8/8 and 2/2 | 0 |
+
+Limits:
+
+- **`review-outputs` passed before the change.** It guards against a
+  regression but does not show that the change had an effect.
+- **Two file lists were stale and changed between RED and GREEN.** `/plan`
+  writes `trd.md`, not `plan-architecture.md`, and `/plan-review` also writes
+  `source-plan.md` and `grades.json`. Both evals would still have failed in RED
+  on HTML alone. The `plan-outputs` prompt changed by that one file name.
+- **One run per eval.** The other output-path evals were not run.
