@@ -41,6 +41,7 @@ tesseract/
 - **Hooks** use `hooks.json` to register shell scripts for Claude Code lifecycle events.
 - **MCP servers** are configured in `.mcp.json` at the plugin root.
 - **Doc-authoring skills** (any skill that writes a doc to `docs/shield/`) MUST apply the `shield:writing-style` skill to their author-written prose before writing — see `shield/skills/general/writing-style/SKILL.md`. This keeps generated docs simple, clear, and concise. It applies to prose only, never to rendered/marker-wrapped sections or JSON sidecars.
+- **Shield rendering**: Shield skills, commands, agents and hooks write Markdown and JSON only. Only `/shield render` builds HTML. The folders are the index: find features with `shield/scripts/shield_index.py`, and don't add a separate index file. CI checks this with `shield/scripts/check_render_separation.py`.
 
 ## Working with the Codebase
 
