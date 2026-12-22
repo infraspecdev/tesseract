@@ -19,6 +19,8 @@
 - Version goes from 2.32.0 to 2.33.0 in `.claude-plugin/marketplace.json` only, never in `plugin.json`.
 - Apply `shield:writing-style` to prose you write. Never set git `user.name` or `user.email`.
 - Run independent test suites in parallel.
+- **TDD:** no production code before a test that fails for the right reason. Watch every test fail, then pass.
+- **Parity gate:** Tasks 4 to 9 do not start until Task 3's comparison shows that the folder-based render reproduces every page and link Shield renders today.
 
 ## Review Focus
 
@@ -269,7 +271,17 @@ In `test_render_output.py`, drop the manifest fixture and use an output folder n
 
 - [ ] **Step 5: Run Step 3 again, plus the existing `test_render_markdown_*.py` and `test_shared_shell_render.py`.** Expected: all pass, with the renderer tests unedited.
 
-- [ ] **Step 6: Commit.** `refactor(shield): build the HTML site from the folder index`
+- [ ] **Step 6: Parity gate. Compare with what Shield renders today.** Create `shield/scripts/compare_render.py OLD_SHIELD NEW_SHIELD SOURCE_DIR`, test-first in `test_compare_render.py`. It copies `SOURCE_DIR` twice, builds one copy with each version's `render-output.sh`, and reports:
+  - **Missing pages:** HTML the old build produced and the new one did not. Must be empty.
+  - **Changed pages:** same path, different bytes. Must be empty, except `manifest.js`, `shield-nav.js` and `shield-dashboard.js`.
+  - **Missing links:** document and review links in the old menu and dashboard that the new `pages` and reviews lack. Must be empty.
+  - **New pages and links:** listed for review. Only LLDs, older layouts and features the old manifest missed are expected.
+
+  The old copy gets a fresh manifest from the old `build_manifest()`, so a stale file cannot hide a gap. Its tests must prove it catches a missing page, a changed page and a missing link.
+
+- [ ] **Step 7: Run the comparison** with `OLD_SHIELD` as a detached worktree of `origin/main`, against the main checkout's `docs/shield` (which includes the uncommitted Buzz and competitive-landscape docs) and the `python-api` example. Also list every HTML output the skills declare in `output-paths.yaml` and confirm that each has a page rule. Record the results in `shield/evals/output-paths/RED-GREEN.md`. Fix any gap before continuing.
+
+- [ ] **Step 8: Commit.** `refactor(shield): build the HTML site from the folder index`. `compare_render.py` is one-off evidence, so keep it and its tests out of the commit.
 
 ---
 
