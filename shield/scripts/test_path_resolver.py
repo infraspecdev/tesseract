@@ -68,7 +68,6 @@ def test_resolve_missing_variable_raises() -> None:
 def test_all_spec_paths_resolve() -> None:
     """Smoke test: every path in the spec §5.1 resolves with sample bindings."""
     new_paths = [
-        ("manifest",              dict(output_dir="docs/shield")),
         ("global_outputs_dir",    dict(output_dir="docs/shield")),
         ("global_index_html",     dict(output_dir="docs/shield")),
         ("feature_dir",           dict(output_dir="docs/shield", feature="f")),

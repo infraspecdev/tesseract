@@ -1,5 +1,5 @@
 # NOTE: All `*_html` entries below are LOCAL BUILD ARTIFACTS — gitignored and
-# regenerated on demand by /shield render (scripts/render-output.sh). The
+# built only by /shield render (scripts/render-output.sh). The
 # committed source of truth is the corresponding Markdown (+ JSON sidecars).
 # shield/schema/output-paths.yaml
 # Plugin-owned contract. Consumers should NOT edit.
@@ -16,7 +16,6 @@ variables:
 
 paths:
   # Top-level
-  manifest:           "{output_dir}/manifest.json"
   global_outputs_dir: "{output_dir}/outputs"
   global_index_html:  "{global_outputs_dir}/index.html"
 
@@ -59,7 +58,7 @@ paths:
 
 # Registry entries that are intentionally not declared in any command/skill/agent
 # `outputs:` block — they're parent directories (used inside other path templates)
-# or cross-feature globals computed by the index/manifest pipeline rather than
+# or cross-feature globals computed by /shield render rather than
 # written by a single command. Listing them here is what tells the lint coverage
 # check to skip them. Add an entry here when a registry path is genuinely
 # derived/parent-only; otherwise wire it into the owning command's `outputs:`.
@@ -69,7 +68,7 @@ derived:
   - review_dir          # parent dir for review runs
   - review_outputs_dir  # parent dir for rendered review HTML
   - global_outputs_dir  # top-level rendered output dir
-  - global_index_html   # top-level dashboard, regenerated on every write
+  - global_index_html   # top-level dashboard, built by /shield render
   - lld_canonical_md    # canonical LLDs live outside output_dir (project-level docs/lld/); written by /lld + /implement, multi-instance over {component}
 
 # Deprecated keys — declared above with `deprecated:` comment markers.

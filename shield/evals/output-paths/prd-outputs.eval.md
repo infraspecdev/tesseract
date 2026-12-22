@@ -26,7 +26,7 @@ EOF
 ```
 
 ## Prompt
-> Use the shield:prd-docs skill to author a lean PRD (10 sections) for a feature named "prd-test-20260522". Use placeholder content throughout — do not ask the user questions, synthesize reasonable placeholder answers for every section. Use lean type (10 sections). Feature name is exactly "prd-test-20260522". Write all outputs using the path conventions defined in the skill — do NOT create numbered-run subfolders or any prd/{N}-{slug}/ directory. Write prd.md directly into the feature folder. If uv is unavailable, skip prd.html rendering — just write prd.md and prd.meta.json. Feature name is exactly "prd-test-20260522".
+> Use the shield:prd-docs skill to author a lean PRD (10 sections) for a feature named "prd-test-20260522". Use placeholder content throughout — do not ask the user questions, synthesize reasonable placeholder answers for every section. Use lean type (10 sections). Feature name is exactly "prd-test-20260522". Write all outputs using the path conventions defined in the skill — do NOT create numbered-run subfolders or any prd/{N}-{slug}/ directory. Write prd.md directly into the feature folder. Feature name is exactly "prd-test-20260522".
 
 ## Success criteria
 

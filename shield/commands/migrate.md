@@ -2,7 +2,7 @@
 name: migrate
 description: Migrate from old plugins (infra-review, clickup-sprint-planner, dev-workflow) to Shield
 outputs:
-  - manifest
+  - plan_json
 ---
 
 # Shield Migrate
@@ -144,33 +144,20 @@ Replace any old `nav.js` script references (e.g., `<script src="../nav.js">`) wi
 <script src="nav.js"></script>
 ```
 
-### 3d. Generate navigation
-
-**`{output_dir}/index.html`** — a card-grid overview page linking to all feature folders and their artifacts. For each feature, show:
-- Phase tag with color (P1=purple, P2=teal, P3=blue, P4=orange, P5=red, P6=brown)
-- Phase name, timeline, description
-- Links: Architecture, Detailed Plan, Sidecar JSON (`{feature}/plan.json`)
-- Story count
-- Deprioritised/rejected phases shown with reduced opacity and status labels
-
-Also include sections for Reviews and Plan Sidecars at the bottom.
-
-**`{manifest}`** = `{output_dir}/manifest.json` — populate with all migrated feature folders, their `{plan_json}` paths, and latest pointers for each phase. This is the source of truth that `index.html` reads. See `manifest-schema.md` for the full schema.
-
-### 3e. Copy review artifacts
+### 3d. Copy review artifacts
 
 For each review directory, use the new date-keyed layout (derive `{date}` from the review folder name when available, otherwise use the file modified date):
 - Copy `review/<date>-<name>/analysis.md` → `{review_summary}` = `{output_dir}/{feature}/reviews/plan/{date}/summary.md`
 - Copy `review/<date>-<name>/plan.md` → `{review_enhanced}` = `{output_dir}/{feature}/reviews/plan/{date}/enhanced-plan.md`
 
-### 3f. Migrate legacy shield/plan.json
+### 3e. Migrate legacy shield/plan.json
 
 If `shield/plan.json` exists (old single-plan path):
 - Read the JSON, derive a feature name from the `project` or `phase` field
 - Write to `{plan_json}` = `{output_dir}/{feature}/plan.json`, adding the `name` field
 - Delete `shield/plan.json`
 
-### 3g. Migrate old Shield v2.x `shield/docs/` structure
+### 3f. Migrate old Shield v2.x `shield/docs/` structure
 
 If `shield/docs/` exists with Shield v2.x artifacts (plans, research, reviews):
 
@@ -185,8 +172,6 @@ If `shield/docs/` exists with Shield v2.x artifacts (plans, research, reviews):
 | `shield/docs/reviews-<ts>/detailed/` | `{output_dir}/{feature}/{review-type}/1-migrated/detailed/` |
 
 - Derive `{feature}` from the plan name in `plans/<name>.json`. If research/reviews exist without a matching plan, ask the user for a feature name.
-- Generate `manifest.json` with all migrated features
-- Generate `index.html` from the manifest
 - Offer to delete `shield/docs/` after verification
 
 ## Phase 4: Summary
@@ -214,8 +199,6 @@ HTML docs copied to feature folders:
   ✓ 14 architecture + plan HTML files under {output_dir}/{feature}/outputs/
     ({plan_html} and {plan_arch_html} — flat layout, no numbered runs)
   ✓ Meta tags updated to reference sidecar JSON
-  ✓ {output_dir}/index.html — card-grid overview linking all artifacts
-  ✓ {manifest} = {output_dir}/manifest.json — feature folder registry
 
 Reviews:
   ✓ {output_dir}/{feature}/reviews/plan/{date}/summary.md       ({review_summary})
@@ -234,7 +217,8 @@ Next steps:
   2. Verify plan sidecars: cat {output_dir}/eks-foundation-YYYYMMDD/plan.json | jq '.epics[0].stories | length'
   3. Run /pm-status to verify ClickUp connection
   4. Run /pm-sync to verify stories match ClickUp state
-  5. Uninstall old plugins: infra-review, clickup-sprint-planner, dev-workflow
+  5. Run /shield render to browse the migrated docs
+  6. Uninstall old plugins: infra-review, clickup-sprint-planner, dev-workflow
 ```
 
 ## Important

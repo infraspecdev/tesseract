@@ -25,7 +25,7 @@ EOF
 ```
 
 ## Prompt
-> Follow the /analyze-plan command's Paths conventions to analyze the Terraform plan at `infra/tfplan.json` for a feature named "analyze-plan-test-20260522". Do NOT actually invoke the terraform plan-analysis skill — synthesize stub analysis content yourself (a placeholder summary noting one resource being created, no destructive actions). Do NOT ask the user any questions. Write `summary.md` to the new flat-path layout under `reviews/code/{date}/` — do NOT create numbered-run or improvised subfolders. Use today's date (2026-05-22) and an empty `_counter`. If `uv` or HTML rendering is unavailable, skip the `.html` file — just write `summary.md`. Feature name is exactly "analyze-plan-test-20260522".
+> Follow the /analyze-plan command's Paths conventions to analyze the Terraform plan at `infra/tfplan.json` for a feature named "analyze-plan-test-20260522". Do NOT actually invoke the terraform plan-analysis skill — synthesize stub analysis content yourself (a placeholder summary noting one resource being created, no destructive actions). Do NOT ask the user any questions. Write `summary.md` to the new flat-path layout under `reviews/code/{date}/` — do NOT create numbered-run or improvised subfolders. Use today's date (2026-05-22) and an empty `_counter`. Feature name is exactly "analyze-plan-test-20260522".
 
 ## Success criteria
 
