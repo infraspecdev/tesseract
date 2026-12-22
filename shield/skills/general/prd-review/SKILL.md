@@ -54,7 +54,7 @@ At startup, call execute-steps to register these steps. Execute them in order, u
 | 6 | Aggregate grades + compute composite + apply P0-gate — see `scoring.md` | always | Yes |
 | 7 | Generate enhanced-prd.md with inline annotations | always | Yes |
 | 8 | Write summary.md, review-comments.json, detailed/<persona>.md | always | Yes |
-| 9 | Offer apply options (use as canonical / convert back / skip) | always | Yes |
+| 9 | Offer apply options (use as canonical / Notion version / skip) | always | Yes |
 
 ## Workflow
 
@@ -193,9 +193,10 @@ Files written:
 
 What next?
 1. **Use enhanced as canonical PRD** — copy `{review_enhanced}` to `{prd}` (i.e. `{output_dir}/{feature}/prd.md`) so downstream Shield commands consume the fixed version
-2. **Convert back to original format** — produce `enhanced-prd.<ext>` in source's format (HTML / Notion-flavored markdown)
-3. **Skip** — keep `{review_enhanced}` in `{review_dir}`; do nothing else
+2. **Skip** — keep `{review_enhanced}` in `{review_dir}`; do nothing else
 ```
+
+When the source PRD came from Notion, also offer: **Notion version** — write `enhanced-prd.notion.md` in Notion-flavored Markdown. Never offer HTML, even for an HTML source; `/shield render` builds HTML.
 
 User picks; Shield executes.
 

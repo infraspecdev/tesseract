@@ -56,7 +56,7 @@ Before writing, list `{output_dir}/{feature}/reviews/prd/` for entries matching 
    - `{review_enhanced}` = `{review_dir}/enhanced-prd.md` — P0/P1 inline annotations + P2 comments
    - `{review_dir}/review-comments.json` — canonical machine-readable gap export (side-artifact)
    - `{review_dir}/detailed/<persona>.md` × 5 — per-reviewer detailed reports (each subagent writes `review_detailed`)
-8. **Offers apply options** — use enhanced as canonical PRD (copies to `{prd}`) / convert back to original format / skip
+8. **Offers apply options** — use enhanced as canonical PRD (copies to `{prd}`) / Notion-flavored Markdown (Notion sources only) / skip
 
 ## Reference
 

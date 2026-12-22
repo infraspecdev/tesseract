@@ -59,3 +59,12 @@ files: `analyze-plan`, `research`, `implement`, `pm-sync`, `review-ai`,
 `review-backend`, `review-cost`, `review-helm`, `review-k8s`,
 `review-security` and `review-well-architected`. They guard against
 regressions; they have no RED run.
+
+`/prd-review` offered to convert the enhanced PRD back to HTML. It no longer
+does. The new `prd-review-html-source` eval reviews an HTML PRD and asks for the
+original format.
+
+| Eval | RED (before the fix) | GREEN |
+|---|---|---|
+| `prd-review-html-source` | FAIL, wrote `enhanced-prd.html` | PASS 5/5 |
+| `prd-review-outputs` | see above | PASS 5/5, rerun |
