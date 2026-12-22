@@ -15,13 +15,15 @@ import re
 import sys
 from pathlib import Path
 
-SCANNED = ("commands", "skills", "agents", "hooks/scripts")
+SCANNED = ("commands", "skills", "agents", "hooks")
 EXEMPT = {"shield/commands/render.md", "shield/commands/migrate.md"}
 ALLOW = "render-check: allow"
+GITIGNORE_PATTERN = re.compile(r"\s*\*\*/\S+\s*")
 PATTERN = re.compile(
     r"render-markdown|render-output|rerender_all|write_shield_assets|templates/shell\.html|\.shell\.html"
     r"|shield-(?:nav|dashboard)\.js|(?<![\w.-])manifest\.(?:json|js)\b|\{manifest\}|manifest-schema"
-    r"|\bindex\.html\b|\b\w+_html\b|outputs/[^\s`]*\.html"
+    r"|\b\w+_html\b|outputs/[^\s`]*\.html"
+    r"|\b(?:index|prd|trd|plan|plan-architecture|summary|enhanced-\w+)\.html\b"
 )
 
 
@@ -31,10 +33,10 @@ def find_violations(root: Path) -> list[tuple[str, int, str]]:
     for folder in SCANNED:
         for path in sorted((root / "shield" / folder).rglob("*")):
             rel = path.relative_to(root).as_posix()
-            if path.suffix not in {".md", ".sh"} or rel in EXEMPT:
+            if path.suffix not in {".md", ".sh", ".py", ".json"} or rel in EXEMPT:
                 continue
             for number, line in enumerate(path.read_text().splitlines(), 1):
-                if ALLOW in line or line.lstrip().startswith("**/"):
+                if ALLOW in line or GITIGNORE_PATTERN.fullmatch(line):
                     continue
                 if m := PATTERN.search(line):
                     found.append((rel, number, m[0]))

@@ -29,6 +29,9 @@ def write(root: Path, rel: str, text: str) -> None:
     "`{manifest}`",
     "regenerate index.html",
     "outputs/prd.html",
+    "**/plan** then run render-markdown.sh",
+    "write `prd.html` next to `prd.md`",
+    "render summary.md to summary.html",
 ])
 def test_flags_rendering_and_manifest_steps(tmp_path, line):
     write(tmp_path, "skills/general/x/SKILL.md", f"intro\n{line}")
@@ -58,6 +61,7 @@ def test_render_and_migrate_commands_are_exempt(tmp_path):
 
 
 @pytest.mark.parametrize("rel", ["commands/plan.md", "agents/a.md", "hooks/scripts/session-start.sh",
+                                 "hooks/hooks.json", "hooks/scripts/render.py",
                                  "skills/general/x/templates.md"])
 def test_scans_every_instruction_folder(tmp_path, rel):
     write(tmp_path, rel, "render-markdown.sh")
