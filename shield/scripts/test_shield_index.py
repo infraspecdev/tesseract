@@ -123,3 +123,10 @@ def test_cli_prints_the_scan_as_json(tmp_path):
 def test_folder_with_only_detailed_reports_is_a_feature(tmp_path):
     tree(tmp_path, "f/reviews/code/2026-01-01/detailed/sre.md")
     assert feat(tmp_path)["reviews"]["code"] == {"count": 0, "entries": []}
+
+
+def test_leftover_rendered_html_is_not_a_document(tmp_path):
+    # outputs/ is gitignored, so pages rendered on another branch survive a switch.
+    tree(tmp_path, "f/research.md", "f/outputs/plan.html")
+    (tmp_path / "f/outputs/plan.html").write_text('<html><body data-shield-root="../../">old</body></html>')
+    assert [d["kind"] for d in feat(tmp_path)["documents"]] == ["research"]

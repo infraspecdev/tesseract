@@ -57,6 +57,13 @@ def _dated_key(run: Path) -> tuple[str, int]:
     return (m[1], int(m[2] or 1)) if m else (run.name, 1)
 
 
+def _is_migrated_html(page: Path) -> bool:
+    """True for HTML an older project kept in outputs/, false for a page
+    /shield render built. Rendered pages can be left over from another branch,
+    so they never count as documents. The shared shell marks every page it builds."""
+    return page.is_file() and "data-shield-root=" not in page.read_text(encoding="utf-8", errors="ignore")
+
+
 def _find_document(feature: Path, flat: str, run_dir: str | None, run_file: str | None) -> Path | None:
     """The document's source: the flat file, else the newest numbered run."""
     if (feature / flat).is_file():
@@ -99,7 +106,7 @@ def _feature(feature: Path, output_dir: Path) -> dict | None:
     for kind, flat, run_dir, run_file, html in _DOCUMENTS:
         if found := _find_document(feature, flat, run_dir, run_file):
             sources[kind] = found
-        elif html and (feature / "outputs" / html).is_file():
+        elif html and _is_migrated_html(feature / "outputs" / html):
             migrated[kind] = feature / "outputs" / html
     llds = sorted(p for p in feature.glob("lld-*.md") if p.is_file())
     reviews = {rt: _reviews(feature, rt, output_dir) for rt in REVIEW_TYPES}
