@@ -4,7 +4,7 @@
 Skills write Markdown and JSON. Only /shield render builds HTML, and features
 are found by scanning the folders (shield_index.py). A line that must mention
 HTML paths, such as reading an older project's HTML plan, can opt out with
-`render-check: allow`.
+`render-check: allow`. Gitignore patterns (`**/...`) are always fine.
 
 Usage: python3 shield/scripts/check_render_separation.py [--root .]
 """
@@ -34,7 +34,9 @@ def find_violations(root: Path) -> list[tuple[str, int, str]]:
             if path.suffix not in {".md", ".sh"} or rel in EXEMPT:
                 continue
             for number, line in enumerate(path.read_text().splitlines(), 1):
-                if ALLOW not in line and (m := PATTERN.search(line)):
+                if ALLOW in line or line.lstrip().startswith("**/"):
+                    continue
+                if m := PATTERN.search(line):
                     found.append((rel, number, m[0]))
     return found
 

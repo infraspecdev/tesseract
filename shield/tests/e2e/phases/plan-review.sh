@@ -1,5 +1,5 @@
 # Phase: plan-review
-# Fixture: post-planning (needs plan.json + HTML docs)
+# Fixture: post-planning (needs plan.json)
 # Produces: Claude output with grades (no persistent artifact required)
 
 PHASE_FIXTURE="post-planning"

@@ -110,11 +110,10 @@ Review findings are presented with severity levels. You pick which fixes to appl
 | Path | Commit? | Why |
 |------|---------|-----|
 | `.shield.json` | Yes | Project config — domains, reviewer settings, output_dir |
-| `{output_dir}/manifest.json` | Yes | Feature index — tracks latest artifacts per feature |
-| `{output_dir}/index.html` | Yes | Dashboard — navigable overview of all features |
+| `{output_dir}/index.html`, `manifest.js`, `shield*.css`, `shield*.js` | No | Dashboard — built by `/shield render` |
 | `{output_dir}/{feature}/plan.json` | Yes | Plan sidecars — source of truth for stories and status |
 | `{output_dir}/{feature}/*.md` | Yes | Sources — `research.md`, `prd.md`, `plan.md`, etc. (team reference) |
-| `{output_dir}/{feature}/outputs/` | Yes | Rendered HTML — navigable team reference |
+| `{output_dir}/{feature}/outputs/` | No | Rendered HTML — built by `/shield render` |
 | `{output_dir}/{feature}/reviews/` | Yes | Date-keyed review records — never overwritten, useful history |
 | `{output_dir}/{feature}/.session-transcript.md` | No | Transient Q&A scratch — gitignored side-artifact |
 | `~/.shield/` | N/A | User-local config (PM credentials, project settings) — never in repo |
@@ -126,7 +125,7 @@ Review findings are presented with severity levels. You pick which fixes to appl
 | Dependency | What uses it | Required for |
 |---|---|---|
 | Claude Code | The plugin host | All Shield commands |
-| [`uv`](https://docs.astral.sh/uv/) | Ephemerally runs the PRD HTML renderer and PM adapter MCP servers | `/prd` (renders `prd.html`), `/pm-sync` (if PM tool is configured) |
+| [`uv`](https://docs.astral.sh/uv/) | Ephemerally runs Shield's Python helpers and PM adapter MCP servers | `/shield render`, `/backlog`, `/plan` and `/plan-review` (validators), `/pm-sync` (if PM tool is configured) |
 
 `/shield init` checks for `uv` and offers to install it for you. To install manually:
 
@@ -238,7 +237,7 @@ shield/
 │   ├── general/                   # Domain-agnostic orchestrators
 │   │   ├── research/              # Structured research with citations
 │   │   ├── prd-docs/              # PRD authoring + prd-review
-│   │   ├── plan-docs/             # TRD + execution plan (HTML + JSON sidecar)
+│   │   ├── plan-docs/             # TRD + execution plan (Markdown + JSON sidecar)
 │   │   ├── plan-review/           # Multi-agent plan review
 │   │   ├── lld-docs/              # Component Low-Level Design docs
 │   │   ├── backlog/               # Backlog capture + promotion

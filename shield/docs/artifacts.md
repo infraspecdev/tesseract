@@ -2,20 +2,19 @@
 
 Everything Shield writes lands under `{output_dir}` (default `docs/shield`, configured per project in `.shield.json`). This page is a contributor-facing map of *what each file is for*. For exact path templates, see `shield/schema/output-paths.yaml`; for schema details, see the per-file schema docs linked below.
 
-## Top-level (one per project)
+## Finding features: the folders are the index
 
-### `manifest.json`
+There is no index file. `shield/scripts/shield_index.py` scans `{output_dir}` and reports each feature's documents, LLDs, review runs and last-updated date. `/backlog` and `/shield render` both use it, so they always match what is on disk.
 
-Inventory of every feature folder under `{output_dir}` — feature names, artifact-presence flags, review counts, last-updated timestamps. Read by `outputs/index.html` to render the project dashboard. Built deterministically from disk by `shield/scripts/migrate_outputs.py:build_manifest()`.
+- A folder is a feature when it holds a Shield document or a review run.
+- Older numbered layouts (`plan/{N}-{slug}/`, `plan-review/{N}-{slug}/`) are read in place. No migration is needed.
+- To see the index, run `python3 shield/scripts/shield_index.py --output-dir docs/shield`.
 
-Does NOT contain plan or PRD content. It is a directory index, not state of record — the file system is the source of truth.
+Shield 2.32.0 and earlier kept a `manifest.json` here. It is now ignored and can be deleted.
 
-- Schema: [`skills/general/manifest-schema.md`](../skills/general/manifest-schema.md)
-- Written/refreshed by: every Shield command after writing an artifact
+### `index.html`
 
-### `outputs/index.html`
-
-Top-level dashboard. Renders `manifest.json` as a card grid linking to every feature's artifacts. Regenerated whenever `manifest.json` changes.
+Top-level dashboard with a card per feature. Local build artifact, gitignored. Built by `/shield render`.
 
 ## Per-feature (one per feature folder)
 
@@ -38,8 +37,6 @@ The **plan body** — milestones, epics, stories, tasks, acceptance criteria, `d
 - Validated by: `/plan-review` and `shield/scripts/validate_plan.py`
 - Walked by: `/implement` (story-by-story)
 - Schema: [`skills/general/plan-docs/sidecar-schema.md`](../skills/general/plan-docs/sidecar-schema.md) (also `schema/plan-sidecar.schema.json` as JSON Schema)
-
-Contrast with `manifest.json`: `manifest.json` records only that this feature's `plan.json` is present; `plan.json` is where the content lives.
 
 #### Epics vs Milestones — orthogonal grouping axes
 
@@ -71,7 +68,7 @@ Markdown rendering of `plan.json` for human readers. Generated alongside `plan.j
 
 ### `outputs/{prd,plan,trd}.html`
 
-Rendered HTML siblings of the source markdown — local build artifact, gitignored. Rebuild with `/shield render` (regenerates the whole site).
+Rendered HTML siblings of the source markdown — local build artifact, gitignored. Only `/shield render` builds them; no other command writes HTML. `shield/scripts/check_render_separation.py` enforces this in CI.
 
 ## Reviews
 
@@ -129,7 +126,7 @@ just ignore it — the hook is checking heuristically, not asserting truth.
 ## Pointers
 
 - Path templates: [`schema/output-paths.yaml`](../schema/output-paths.yaml)
-- Manifest schema: [`skills/general/manifest-schema.md`](../skills/general/manifest-schema.md)
+- Feature index: [`scripts/shield_index.py`](../scripts/shield_index.py)
 - Plan sidecar schema: [`skills/general/plan-docs/sidecar-schema.md`](../skills/general/plan-docs/sidecar-schema.md)
 - Output-structure design: `docs/superpowers/specs/2026-05-22-shield-output-structure-design.md`
 - Doc-drift hook source: [`.claude/hooks/check-doc-drift.py`](../../.claude/hooks/check-doc-drift.py) + [`doc-drift-map.yaml`](../../.claude/hooks/doc-drift-map.yaml)

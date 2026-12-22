@@ -80,6 +80,15 @@ repos:
         files: '^(shield/schema/output-paths\.yaml|shield/commands/.*\.md|shield/skills/.*/SKILL\.md|shield/agents/.*\.md)$'
         pass_filenames: false
 
+      # ── 6b. render separation ────────────────────────────────────────────
+      # Skills write Markdown and JSON; only /shield render builds HTML.
+      - id: shield-render-separation
+        name: shield render separation check
+        entry: bash -c 'python3 shield/scripts/check_render_separation.py --root . && cd shield/scripts && uv run --quiet --with pytest pytest -q test_check_render_separation.py'
+        language: system
+        files: '^shield/((commands|skills|agents|hooks)/.*|scripts/(test_)?check_render_separation\.py)$'
+        pass_filenames: false
+
       # ── 7. shield path-resolver tests ────────────────────────────────────
       # Resolver behavior is load-bearing for every shield command; fast (<1s).
       - id: shield-resolver-tests

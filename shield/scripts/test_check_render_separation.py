@@ -43,6 +43,8 @@ def test_flags_rendering_and_manifest_steps(tmp_path, line):
     "View it with `/shield render`",
     'resp["html_url"]',
     "read `{plan_html}` <!-- render-check: allow -->",
+    "   **/docs/shield/index.html",  # .gitignore pattern in init.md
+    "   **/docs/shield/manifest.js",
 ])
 def test_allows_unrelated_lines(tmp_path, line):
     write(tmp_path, "skills/general/x/SKILL.md", line)

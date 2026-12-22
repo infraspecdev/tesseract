@@ -20,12 +20,12 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
 
 1a. **Check runtime dependencies (`uv`)**
    - Run `command -v uv` to detect uv. If found, skip this step.
-   - If missing, tell the user: "Shield uses `uv` to run two things on demand: the PRD HTML renderer (every `/prd`), and the PM adapter MCP servers (every `/pm-sync`, if configured). uv is not currently on your PATH."
+   - If missing, tell the user: "Shield uses `uv` to run its Python helpers on demand: `/shield render`, `/backlog`, the plan validators, and the PM adapter MCP servers (if configured). uv is not currently on your PATH."
    - Offer to install it now:
      ```
      Install uv automatically? (y/n)
        [y] Run: curl -LsSf https://astral.sh/uv/install.sh | sh
-       [n] Skip — Shield will still init, but /prd will fail until uv is installed
+       [n] Skip — Shield will still init, but those commands will fail until uv is installed
      ```
    - If user says yes:
      - Run the installer via Bash: `curl -LsSf https://astral.sh/uv/install.sh | sh`
@@ -33,7 +33,7 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
      - Tell the user: "uv installed at `~/.local/bin/uv`. New terminal sessions will pick it up automatically."
    - If user says no, continue with init but record this — at step 8 (summary), include a clear warning:
      ```
-     ⚠ uv not installed. /prd will fail when rendering prd.html.
+     ⚠ uv not installed. /shield render, /backlog, the plan validators and PM sync will fail.
        Install when ready: curl -LsSf https://astral.sh/uv/install.sh | sh
      ```
 
@@ -73,13 +73,17 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
    # Shield transient session artifacts (research workflow leftovers)
    **/docs/shield/*/.session-transcript.md
 
-   # Shield render build artifacts (intermediate shell HTML, deleted after render)
-   **/docs/shield/*/*.shell.html
+   # Shield HTML site (built locally by /shield render)
+   **/docs/shield/*/outputs/
+   **/docs/shield/index.html
+   **/docs/shield/manifest.js
+   **/docs/shield/shield*.css
+   **/docs/shield/shield*.js
    ```
    - If the user specified a custom `output_dir`, use that instead of `docs/shield` in the patterns
    - If `.gitignore` doesn't exist, create it
    - If the patterns already exist, skip
-   - The new layout commits source files (`prd.md`, `plan.md`, `plan-architecture.md`, `research.md`) and rendered HTML under `outputs/` — these should be tracked, not ignored
+   - Commit the sources (`research.md`, `prd.md`, `prd.meta.json`, `plan.json`, `plan.md`, `trd.md`, `lld-*.md`). The HTML site is not committed; `/shield render` rebuilds it
    - Reviews under `reviews/{prd,plan,code}/{date}/` are per-run snapshots; users may opt to gitignore them depending on their workflow (not gitignored by default)
    - Legacy `plan-review/{N}-{slug}/` and `code-review/{N}-{slug}/` patterns are gone — do NOT add them
 
