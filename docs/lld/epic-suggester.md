@@ -8,19 +8,19 @@
 **Linked PRD:** [`prd.md`](../shield/backlog-20260527/prd.md)
 **Linked plans:** [`plan.md`](../shield/backlog-20260527/plan.md)
 **Version:** `0.1.0`
-**Last updated:** `2026-05-29`
+**Last updated:** `2026-12-22`
 
 ## §1 Overview {#overview}
 
 `epic-suggester` is a **read-only** Python helper that, at capture/promotion time, proposes a
-matching feature (from `manifest.json`) and epic (from that feature's `plan.json`) for a backlog
+matching feature (from the feature index) and epic (from that feature's `plan.json`) for a backlog
 entry. It serves PRD milestone **M2** and TRD [§5 F7](../shield/backlog-20260527/trd.md#functional-requirements)
 (exact-normalized match). Story EPIC-2-S2 touches this component. It never writes — it returns
 candidates; the user accepts/replaces/creates-new and `backlog-store` persists the choice.
 
 ## §2 Scope & non-goals {#scope-and-non-goals}
 
-**In scope:** scanning `manifest.json` features and a candidate feature's `plan.json` epics;
+**In scope:** scanning the indexed features and a candidate feature's `plan.json` epics;
 exact-normalized matching (`casefold()` + collapsed whitespace); returning ranked-by-presence
 candidates and surfacing ties.
 
@@ -35,12 +35,13 @@ shield/scripts/
 └── epic_suggester.py        new   (normalize + suggest_feature + suggest_epic)
 ```
 
-Reads (never writes): `docs/shield/manifest.json`, `docs/shield/<feature>/plan.json`.
+Reads (never writes): the feature index (`scan()` in `shield/scripts/shield_index.py`, built from
+the feature folders) and `docs/shield/<feature>/plan.json`.
 
 ## §4 Data model {#data-model}
 
-n/a — stateless helper, no persistent data model. Operates on already-read `manifest.json` and
-`plan.json` documents passed in (or read on demand) and returns in-memory candidate lists.
+n/a — stateless helper, no persistent data model. Operates on an already-built feature
+index and already-read `plan.json` documents, and returns in-memory candidate lists.
 
 ## §5 API contracts {#api-contracts}
 
@@ -53,7 +54,7 @@ proposed-new name suggested here matches the name the reconciler later gates on.
 #### suggest_feature() {#api-suggest-feature}
 
 `suggest_feature(text: str, *, manifest: dict) -> list[str]` — reads `manifest["features"][].name`
-(the manifest is a list keyed by `name`) and returns the names whose normalized form appears in
+(`manifest` is the feature index, a list keyed by `name`) and returns the names whose normalized form appears in
 the normalized capture text. **`features[].name` IS the feature folder slug** (invariant pinned in
 `backlog-store` LLD / EPIC-1-S1), so a returned value resolves directly to `docs/shield/<value>/`
 — this is the reconciliation key the `reconciler` later derives the plan path from. Empty list ⇒
@@ -76,9 +77,9 @@ full; the caller auto-picks none.
 sequenceDiagram
   participant C as /backlog add
   participant E as epic_suggester
-  participant FS as manifest.json / plan.json
-  C->>E: suggest_feature(text, manifest)
-  E->>FS: read manifest features
+  participant FS as feature index / plan.json
+  C->>E: suggest_feature(text, index)
+  E->>FS: read indexed features
   E-->>C: [feature candidates]  (possibly empty)
   C->>E: suggest_epic(text, feature, plans)
   E->>FS: read feature's plan.json epics
@@ -90,13 +91,13 @@ sequenceDiagram
 
 | Error | Raised when | Behavior |
 |---|---|---|
-| (none — soft) | `manifest.json` / `plan.json` missing or unreadable | return empty candidate list (capture proceeds proposed-new); log a debug line. Suggestion never blocks capture (F7). |
+| (none — soft) | feature index empty, or `plan.json` missing or unreadable | return empty candidate list (capture proceeds proposed-new); log a debug line. Suggestion never blocks capture (F7). |
 | malformed plan shape | `plan.json` lacks `epics[]` | treat as no candidates; log debug; do not raise |
 
 ## §8 Concurrency & state {#concurrency-and-state}
 
 n/a — stateless, read-only helper, no concurrency-sensitive state. It reads point-in-time copies
-of `manifest.json`/`plan.json`; staleness is harmless (the user confirms the choice, and the
+of the feature index and `plan.json`; staleness is harmless (the user confirms the choice, and the
 reconciler re-reads at removal time).
 
 <details>
@@ -128,16 +129,16 @@ Invoked once per capture/promotion (interactive, low frequency).
 Returns candidates in ≪ 100ms; contributes to the TRD §6 N2 ~1s budget when run during capture.
 
 #### §12.3 Bottleneck {#bottleneck}
-IO-bound: reading `manifest.json` + one `plan.json`. Matching is linear over a handful of epics.
+IO-bound: scanning the feature folders + reading one `plan.json`. Matching is linear over a handful of epics.
 
 #### §12.4 Latency breakdown {#latency-breakdown}
-Two small file reads dominate; normalization + comparison is negligible. `n/a — finer numbers measured post-ship`.
+The folder scan and one small file read dominate; normalization + comparison is negligible. `n/a — finer numbers measured post-ship`.
 
 #### §12.5 Capacity {#capacity}
-Bounded by feature count (manifest) × epics-per-plan — tens, not thousands. Trivial memory.
+Bounded by feature count × epics-per-plan — tens, not thousands. Trivial memory.
 
 #### §12.6 Scale-out lever {#scale-out-lever}
-n/a — local read-only helper; no scale-out dimension. If manifest scanning ever dominates the N2 budget, the §8/§12 mitigation is the project-level epic index (TRD §8 alt 4 / §12 Q1).
+n/a — local read-only helper; no scale-out dimension. If folder scanning ever dominates the N2 budget, the §8/§12 mitigation is the project-level epic index (TRD §8 alt 4 / §12 Q1).
 
 #### §12.7 Caches {#caches}
 None in v1 — reads fresh each call. A read cache is the lever if N2 is breached (deferred).
@@ -149,7 +150,7 @@ On any missing/malformed input, degrades to "no candidates" → capture proceeds
 
 | Q# | Question | Options | Owner | Resolve-by |
 |---|---|---|---|---|
-| Q1 | Add a project-level epic index to avoid opening plan.json per suggestion? | manifest-only (v1) / add index | @ashwinimanoj | if TRD §6 N2 breached |
+| Q1 | Add a project-level epic index to avoid opening plan.json per suggestion? | folder scan only (v1) / add index | @ashwinimanoj | if TRD §6 N2 breached |
 
 ## §14 Changelog {#changelog}
 
@@ -157,3 +158,4 @@ On any missing/malformed input, degrades to "no candidates" → capture proceeds
 |---|---|---|---|
 | M2 | 2026-05-29 | Initial draft via /plan | EPIC-2-S2 |
 | promoted | 2026-05-29 | Promoted to canonical `docs/lld/` at milestone close | EPIC-2-S2 |
+| shield 2.33.0 | 2026-12-22 | Features come from a folder scan (`shield_index.scan`), not `manifest.json` | n/a |

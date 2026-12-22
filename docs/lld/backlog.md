@@ -8,7 +8,7 @@
 **Linked PRD:** `n/a`
 **Linked plans:** `[]`
 **Version:** `0.1.0`
-**Last updated:** `2026-06-15`
+**Last updated:** `2026-12-22`
 
 ## §1 Overview {#overview}
 
@@ -82,9 +82,10 @@ docs/shield/
 
 All files are pre-existing (`unchanged`); this LLD is a reverse-doc of the
 shipped package. `SCHEMA_PATH`, `DEFAULT_BACKLOG_PATH`, `DEFAULT_REMOVED_LOG`,
-`DEFAULT_MANIFEST`, and `DEFAULT_SHIELD_JSON` are all derived from
+`DEFAULT_OUTPUT_DIR`, and `DEFAULT_SHIELD_JSON` are all derived from
 `Path(__file__).resolve().parents[3]` (the repo root) in `store.py` and
-`triggers.py`.
+`triggers.py`. The feature index comes from `scan()` in
+`shield/scripts/shield_index.py`, which reads the feature folders.
 
 ## §4 Data model {#data-model}
 
@@ -107,11 +108,11 @@ Per entry (all required; `additionalProperties: false`):
 | `order` | integer | yes | `max(existing.order, default=0) + 1` | ascending = view order; no priority buckets |
 | `kind` | enum | yes | `task` (capture default) | `epic` \| `story` \| `task` |
 | `source` | enum | yes | — (keyword-only, required) | `user` \| `agent` |
-| `feature` | string (minLength 1) | yes | — | existing folder slug (`manifest.features[].name`) or proposed-new; the reconciliation key |
+| `feature` | string (minLength 1) | yes | — | existing folder slug (`features[].name` in the index) or proposed-new; the reconciliation key |
 | `epic` | string (minLength 1) | yes | — | existing epic NAME (`plan.json.epics[].name`) or proposed-new; matched by name, never by positional `EPIC-N` id |
 | `text` | string (minLength 1) | yes | — | the captured idea |
 
-**Invariant — feature name == folder slug.** `manifest.features[].name` is
+**Invariant — feature name == folder slug.** `features[].name` in the index is
 literally the feature directory name, so the reconciler derives
 `docs/shield/<feature>/plan.json` without storing a path.
 
@@ -194,7 +195,7 @@ in `reconciler` — this is the delete it calls.
 #### eager_prune {#api-eager-prune}
 
 ```python
-eager_prune(entry_id: str, *, backlog_path=None, manifest_path=None,
+eager_prune(entry_id: str, *, backlog_path=None, output_dir=None,
             shield_json_path=None, removed_log_path=None) -> RemovalDecision | None
 ```
 
@@ -209,7 +210,7 @@ record). On a `REMOVE` verdict, calls `remove(..., log_to_recovery=True)`.
 #### lazy_sweep {#api-lazy-sweep}
 
 ```python
-lazy_sweep(*, backlog_path=None, manifest_path=None,
+lazy_sweep(*, backlog_path=None, output_dir=None,
            shield_json_path=None, removed_log_path=None) -> list[RemovalDecision]
 ```
 
@@ -232,7 +233,8 @@ Pure function — no I/O, no side effects. The single "epic landed" predicate
 shared by both triggers. Returns a `RemovalDecision(verdict, feature, epic,
 match_kind, gating_plan_json_path, reason)`. Verdicts: `REMOVE`,
 `STAY_AMBIGUOUS`, `STAY_NO_MATCH`, `STAY_DOUBT`. Never raises on bad shape —
-unrecognized manifest/plan input yields `STAY_DOUBT`.
+unrecognized index/plan input yields `STAY_DOUBT`. The `manifest` argument is
+the index that `scan()` returns; it kept its name when the file was removed.
 
 #### suggest_feature / suggest_epic {#api-suggest}
 
@@ -299,8 +301,8 @@ sequenceDiagram
     alt absent
       T-->>P: return None (idempotent)
     else present
-      T->>T: load_manifest + load_plans
-      T->>R: reconcile(entry, manifest, plans)
+      T->>T: scan(output_dir) + load_plans
+      T->>R: reconcile(entry, index, plans)
       alt verdict != REMOVE
         T-->>P: return decision (entry stays, caller sees reason)
       else REMOVE
@@ -318,12 +320,12 @@ sequenceDiagram
 sequenceDiagram
   participant Caller as eager/lazy trigger
   participant R as reconciler.reconcile
-  Caller->>R: reconcile(entry, manifest, plans)
-  R->>R: manifest shape ok? entry has feature+epic?
+  Caller->>R: reconcile(entry, index, plans)
+  R->>R: index shape ok? entry has feature+epic?
   alt bad shape / missing fields
     R-->>Caller: STAY_DOUBT (never remove on doubt)
   else ok
-    R->>R: feature in manifest with plan_json?
+    R->>R: feature in index with plan_json?
     alt absent or prd-only
       R-->>Caller: STAY_NO_MATCH
     else has plan.json
@@ -387,7 +389,7 @@ entry recoverable.
 
 **State transitions:** an entry is born on `capture`, viewed via `render`, and
 leaves on `remove` (manual, eager, or lazy). The reconciler is a pure verdict
-function over external state (`manifest.json`, per-feature `plan.json`) and owns
+function over external state (the feature index, per-feature `plan.json`) and owns
 none itself. Externalized state: the store file, the recovery log, and the
 `.shield.json` kill switch.
 
@@ -403,7 +405,7 @@ the kill switch is an operator-facing control (PRD risk mitigation).
 |---|---|---|---|---|---|
 | `.shield.json` → `backlog.auto_reconcile` | boolean | `true` | `true` \| `false` | no | yes — read fresh per trigger call (`kill_switch_enabled`) |
 | `SHIELD_BACKLOG_PATH` (env) | path | `docs/shield/backlog.json` | any path | no | yes (read-only view/validate flows per SKILL.md) |
-| `path` / `backlog_path` / `manifest_path` / `shield_json_path` / `removed_log_path` (call args) | path | repo-root-derived defaults | any path | no | n/a (per-call) |
+| `path` / `backlog_path` / `output_dir` / `shield_json_path` / `removed_log_path` (call args) | path | repo-root-derived defaults | any path | no | n/a (per-call) |
 
 Setting `auto_reconcile=false` disables both eager prune and lazy sweep; manual
 `remove()` still works. A missing/unparseable `.shield.json` defaults to
@@ -496,3 +498,4 @@ the rest of the sweep. No partial-write state is ever observable.
 | Touch | Date | Summary | Story IDs |
 |---|---|---|---|
 | manual | 2026-06-15 | reverse-doc by ashwinimanoj@gmail.com | n/a |
+| shield 2.33.0 | 2026-12-22 | Features come from a folder scan (`shield_index.scan`), not `manifest.json` | n/a |

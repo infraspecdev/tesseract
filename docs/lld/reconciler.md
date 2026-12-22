@@ -8,7 +8,7 @@
 **Linked PRD:** [`prd.md`](../shield/backlog-20260527/prd.md)
 **Linked plans:** [`plan.md`](../shield/backlog-20260527/plan.md)
 **Version:** `0.1.0`
-**Last updated:** `2026-05-29`
+**Last updated:** `2026-12-22`
 
 ## §1 Overview {#overview}
 
@@ -22,7 +22,7 @@ writes the store directly.
 
 ## §2 Scope & non-goals {#scope-and-non-goals}
 
-**In scope:** the F8 removal predicate; matching by feature (`manifest.json` index) + epic
+**In scope:** the F8 removal predicate; matching by feature (the folder-scan index) + epic
 (`plan.json.epics[]` gate); eager prune + lazy sweep (idempotent, shared engine); kill switch;
 removal logging; uncommitted-state recovery (commit-before-prune or `.shield/backlog-removed.log`).
 
@@ -69,11 +69,12 @@ The `REMOVE` payload carries exactly the fields the F9 log line needs:
 #### reconcile() {#api-reconcile}
 
 `reconcile(entry, *, manifest: dict, plans: dict[str, dict]) -> RemovalDecision` — **pure
-function** over already-read documents (testable without IO). `manifest` is the parsed
+function** over already-read documents (testable without IO). `manifest` is the
+feature index returned by `scan()` in `shield/scripts/shield_index.py`:
 `{schema_version, features:[{name, artifacts:{plan_json: bool, …}}]}` (a list keyed by `name`;
 `name` == folder slug). `plans` is a `{feature-slug → parsed plan.json}` map the caller
 populates by reading the **derived** path `docs/shield/<slug>/plan.json` for each feature whose
-`artifacts.plan_json == true` (the manifest stores no plan path). Applies the F8 predicate and
+`artifacts.plan_json == true` (the index stores no plan path). Applies the F8 predicate and
 returns `REMOVE` (with rationale), `STAY_AMBIGUOUS`, `STAY_NO_MATCH`, or `STAY_DOUBT`. Story
 `status` is never read.
 
@@ -96,7 +97,7 @@ entry and removes those that landed. No-op when `kill_switch` is off. Returns re
 ```mermaid
 sequenceDiagram
   participant R as reconciler
-  participant M as manifest.json
+  participant M as feature index
   participant P as plan.json
   participant S as backlog_store
   R->>M: feature present? has plan_json?
@@ -126,8 +127,8 @@ collision across two different features is ambiguous → entry stays.
 
 | Error / condition | Behavior |
 |---|---|
-| `manifest.json` / `plan.json` unrecognized or older shape | `STAY_DOUBT` — entry stays, logged warning (N3); never raises |
-| feature absent from manifest | `STAY_NO_MATCH` — entry stays |
+| feature index / `plan.json` unrecognized or older shape | `STAY_DOUBT` — entry stays, logged warning (N3); never raises |
+| feature absent from the index | `STAY_NO_MATCH` — entry stays |
 | epic-name collision across features | `STAY_AMBIGUOUS` — entry stays (the one place a wrong removal is plausible; PRD §10 / §14 trigger) |
 | `backlog-store.remove()` IO failure | surface; the prune did not happen; entry remains (safe) |
 
@@ -177,7 +178,7 @@ Eager prune: once per promoted run. Lazy sweep: once per `/backlog` view, reconc
 The sweep over a ≤200-entry backlog completes within the TRD §6 N2 ~1s view budget.
 
 #### §12.3 Bottleneck {#bottleneck}
-IO-bound: one `manifest.json` read + one `plan.json` read per distinct flagged feature. The predicate itself is trivial.
+IO-bound: one scan of the feature folders + one `plan.json` read per distinct flagged feature. The predicate itself is trivial.
 
 #### §12.4 Latency breakdown {#latency-breakdown}
 Dominated by opening the flagged `plan.json` files (deduped by feature). `n/a — finer numbers measured post-ship; gated by the §10 debug latency line`.
@@ -198,7 +199,7 @@ On any unrecognized/missing input the engine degrades to `STAY` (never removes o
 
 | Q# | Question | Options | Owner | Resolve-by |
 |---|---|---|---|---|
-| Q1 | Project-level epic index if sweep IO breaches N2? | manifest+flagged-plan reads (v1) / add index | @ashwinimanoj | if N2 breached (from §10 latency line) |
+| Q1 | Project-level epic index if sweep IO breaches N2? | folder scan + flagged-plan reads (v1) / add index | @ashwinimanoj | if N2 breached (from §10 latency line) |
 
 ## §14 Changelog {#changelog}
 
@@ -206,3 +207,4 @@ On any unrecognized/missing input the engine degrades to `STAY` (never removes o
 |---|---|---|---|
 | M3 | 2026-05-29 | Initial draft via /plan | EPIC-3-S2 EPIC-3-S3 |
 | promoted | 2026-05-29 | Promoted to canonical `docs/lld/` at milestone close | EPIC-3-S2 EPIC-3-S3 |
+| shield 2.33.0 | 2026-12-22 | Features come from a folder scan (`shield_index.scan`), not `manifest.json` | n/a |
