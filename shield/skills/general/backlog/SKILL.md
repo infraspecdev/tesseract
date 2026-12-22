@@ -60,13 +60,14 @@ an **epic** (the removal gate) — either may be proposed-new at capture time.
 
 ## Reconciliation invariant: feature name == folder slug
 
-> `manifest.json features[].name` is **literally** `feature_dir.name` from
-> `shield/scripts/migrate_outputs.py`. The reconciliation key `feature` therefore
-> matches **both** the manifest entry and the path `docs/shield/<feature>/`.
+> A feature's name is **literally** its folder name, as returned by
+> `shield/scripts/shield_index.py`. The reconciliation key `feature` therefore
+> matches the path `docs/shield/<feature>/`. To list the known feature names, run
+> `uv run shield/scripts/shield_index.py --output-dir docs/shield`.
 
 This invariant is what lets the reconciler ask "does this entry's feature have a
 `plan.json`?" by deriving the path as `docs/shield/<entry.feature>/plan.json`
-without storing the path in the manifest.
+without storing the path anywhere.
 
 ## Named validator errors
 
@@ -117,9 +118,9 @@ output is identical across surfaces. Anchored in `shield_backlog.view.render()`.
 
 - `id-short` is the first segment of the uuid4 (8 hex chars).
 - The badge string (PINNED) is one of:
-  - `research ✓  prd ✓  plan –` — flags derived from manifest artifacts.
-  - `not started` — feature absent from `manifest.json`.
-  - *(omitted)* — `view` invoked without `--manifest` (no badge line at all).
+  - `research ✓  prd ✓  plan –` — derived from the documents in the feature folder.
+  - `not started` — no folder with Shield documents exists for the feature.
+  - *(omitted)* — `render()` called without a feature index (no badge line at all).
 - An empty backlog renders the single line `Backlog is empty — no entries.`
   (clear message, not an error).
 

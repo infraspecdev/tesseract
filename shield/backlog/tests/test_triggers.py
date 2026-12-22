@@ -20,7 +20,6 @@ def _scaffold(tmp_path: Path):
             removed.log  (created on first remove)
             docs/
                 shield/
-                    manifest.json
                     auth/plan.json
                     billing/plan.json   (added by some tests)
     """
@@ -29,10 +28,6 @@ def _scaffold(tmp_path: Path):
 
     shield_dir = tmp_path / "docs" / "shield"
     shield_dir.mkdir(parents=True)
-    manifest = shield_dir / "manifest.json"
-
-    def write_manifest(features):
-        manifest.write_text(json.dumps({"schema_version": 2, "features": features}))
 
     def write_plan(feature_slug, epics):
         feat_dir = shield_dir / feature_slug
@@ -48,10 +43,9 @@ def _scaffold(tmp_path: Path):
 
     return {
         "backlog": backlog,
-        "manifest": manifest,
+        "output_dir": shield_dir,
         "shield_json": tmp_path / "shield.json",
         "removed_log": tmp_path / "removed.log",
-        "write_manifest": write_manifest,
         "write_plan": write_plan,
     }
 
@@ -79,7 +73,6 @@ def test_kill_switch_explicit_true(tmp_path):
 
 def test_eager_prune_removes_when_epic_landed(tmp_path):
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "AUTH-S1", "name": "s", "status": "ready",
@@ -91,7 +84,7 @@ def test_eager_prune_removes_when_epic_landed(tmp_path):
     )
     decision = eager_prune(
         entry_id,
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert decision is not None
@@ -108,7 +101,6 @@ def test_eager_prune_removes_when_epic_landed(tmp_path):
 def test_eager_prune_idempotent_when_entry_absent(tmp_path):
     """Calling eager_prune for an id that's not in backlog → None, no log."""
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -116,7 +108,7 @@ def test_eager_prune_idempotent_when_entry_absent(tmp_path):
     }])
     decision = eager_prune(
         "00000000-0000-4000-8000-000000000000",
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert decision is None
@@ -125,7 +117,6 @@ def test_eager_prune_idempotent_when_entry_absent(tmp_path):
 
 def test_eager_prune_respects_kill_switch(tmp_path):
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -138,7 +129,7 @@ def test_eager_prune_respects_kill_switch(tmp_path):
     )
     decision = eager_prune(
         entry_id,
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert decision is None
@@ -149,7 +140,6 @@ def test_eager_prune_respects_kill_switch(tmp_path):
 def test_eager_prune_declines_on_no_match(tmp_path):
     """No matching epic → STAY_NO_MATCH; entry remains."""
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Something else",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -161,7 +151,7 @@ def test_eager_prune_declines_on_no_match(tmp_path):
     )
     decision = eager_prune(
         entry_id,
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert decision is not None
@@ -173,7 +163,6 @@ def test_eager_prune_declines_on_no_match(tmp_path):
 
 def test_lazy_sweep_removes_landed_entries(tmp_path):
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -186,7 +175,7 @@ def test_lazy_sweep_removes_landed_entries(tmp_path):
                     source="user", path=s["backlog"])
 
     decisions = lazy_sweep(
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert len(decisions) == 1
@@ -200,7 +189,6 @@ def test_eager_then_sweep_idempotent_no_double_remove(tmp_path):
     """Running eager prune followed by lazy sweep on the same entry yields
     no second action: the second call sees the entry already gone."""
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -213,12 +201,12 @@ def test_eager_then_sweep_idempotent_no_double_remove(tmp_path):
 
     first = eager_prune(
         entry_id,
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert first is not None
     decisions = lazy_sweep(
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert decisions == []  # nothing left to do
@@ -226,7 +214,6 @@ def test_eager_then_sweep_idempotent_no_double_remove(tmp_path):
 
 def test_lazy_sweep_respects_kill_switch(tmp_path):
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -236,7 +223,7 @@ def test_lazy_sweep_respects_kill_switch(tmp_path):
     capture("x", feature="auth", epic="Session management",
             source="user", path=s["backlog"])
     decisions = lazy_sweep(
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     assert decisions == []
@@ -250,7 +237,6 @@ def test_recovery_rehearsal_log_append_before_destructive_remove(tmp_path):
     still be in backlog.json (so replay is idempotent if the OS reordering goes
     the other way). The append-before-remove ordering is what makes this safe."""
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -264,7 +250,7 @@ def test_recovery_rehearsal_log_append_before_destructive_remove(tmp_path):
     # Run eager_prune end-to-end (no crash). Both the log and the prune complete.
     eager_prune(
         entry_id,
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     # Replay the log → entry is fully recoverable (id + feature + epic + text preserved).
@@ -287,7 +273,6 @@ def test_no_stamping_plan_json_byte_unchanged_after_eager_prune(tmp_path):
     """After eager prune, plan.json + story records are byte-unchanged.
     The promotion reference is transient — never written into plan.json."""
     s = _scaffold(tmp_path)
-    s["write_manifest"]([{"name": "auth", "artifacts": {"plan_json": True}}])
     s["write_plan"]("auth", [{
         "id": "EPIC-1", "name": "Session management",
         "stories": [{"id": "X", "name": "s", "status": "ready", "description": "s",
@@ -301,7 +286,7 @@ def test_no_stamping_plan_json_byte_unchanged_after_eager_prune(tmp_path):
     )
     eager_prune(
         entry_id,
-        backlog_path=s["backlog"], manifest_path=s["manifest"],
+        backlog_path=s["backlog"], output_dir=s["output_dir"],
         shield_json_path=s["shield_json"], removed_log_path=s["removed_log"],
     )
     after = plan_path.read_bytes()

@@ -37,6 +37,7 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[2]
 # Make the shield_backlog package importable without an install step.
 sys.path.insert(0, str(REPO_ROOT / "shield" / "backlog"))
+sys.path.insert(0, str(REPO_ROOT / "shield" / "scripts"))
 
 from shield_backlog import (  # noqa: E402
     BacklogInvalid,
@@ -44,47 +45,28 @@ from shield_backlog import (  # noqa: E402
     read_backlog,
     remove,
 )
+from shield_backlog.triggers import load_plans  # noqa: E402
 from shield_backlog.view import render  # noqa: E402
+from shield_index import scan  # noqa: E402
 
 
 DEFAULT_BACKLOG = REPO_ROOT / "docs" / "shield" / "backlog.json"
-DEFAULT_MANIFEST = REPO_ROOT / "docs" / "shield" / "manifest.json"
+DEFAULT_OUTPUT_DIR = REPO_ROOT / "docs" / "shield"
 DEFAULT_SHIELD_JSON = REPO_ROOT / ".shield.json"
 
 
 # ---------- helpers --------------------------------------------------------
 
-def _load_manifest(path: Path) -> dict | None:
-    if not path.exists():
-        return None
-    try:
-        return json.loads(path.read_text())
-    except json.JSONDecodeError:
-        # N3: unrecognized shape → caller treats as None (no badges, no crash)
-        return None
-
-
-def _load_plans_from_manifest(manifest: dict | None, output_dir: Path) -> dict[str, dict]:
-    """Build {feature-slug → parsed plan.json} for features whose
-    artifacts.plan_json is True. Path derivation only — not stored in manifest.
-    A malformed plan.json is silently dropped from the map (treated as 'doubt')."""
-    if not isinstance(manifest, dict):
-        return {}
-    plans: dict[str, dict] = {}
-    for feat in manifest.get("features") or []:
-        if not isinstance(feat, dict):
-            continue
-        if not (feat.get("artifacts") or {}).get("plan_json"):
-            continue
-        name = feat.get("name")
-        if not isinstance(name, str):
-            continue
-        plan_path = output_dir / name / "plan.json"
-        try:
-            plans[name] = json.loads(plan_path.read_text())
-        except (FileNotFoundError, json.JSONDecodeError):
-            continue
-    return plans
+def _output_dir(args: argparse.Namespace) -> Path:
+    """The folder to scan for features. --manifest is accepted for older scripts;
+    only its parent folder is used, the file itself is never read."""
+    if args.manifest:
+        print("--manifest is deprecated; use --output-dir", file=sys.stderr)
+    if args.output_dir:
+        return Path(args.output_dir)
+    if args.manifest:
+        return Path(args.manifest).parent
+    return DEFAULT_OUTPUT_DIR
 
 
 def _kill_switch_enabled(shield_json: Path) -> bool:
@@ -102,20 +84,20 @@ def _kill_switch_enabled(shield_json: Path) -> bool:
 
 def cmd_view(args: argparse.Namespace) -> int:
     path = Path(args.path or DEFAULT_BACKLOG)
-    manifest_path = Path(args.manifest or DEFAULT_MANIFEST)
+    output_dir = _output_dir(args)
     try:
         doc = read_backlog(path)
     except BacklogInvalid as exc:
         print(f"FAIL: {exc.code}: {exc.message}", file=sys.stderr)
         return 1
 
-    manifest = _load_manifest(manifest_path)
+    index = scan(output_dir)
 
     t0 = time.monotonic()
 
     # Optional lazy sweep before render (EPIC-3-S3).
     if args.sweep and _kill_switch_enabled(Path(args.shield_json or DEFAULT_SHIELD_JSON)):
-        _run_sweep(path=path, manifest=manifest, output_dir=manifest_path.parent)
+        _run_sweep(path=path, index=index, output_dir=output_dir)
         # Re-read after sweep.
         try:
             doc = read_backlog(path)
@@ -123,7 +105,7 @@ def cmd_view(args: argparse.Namespace) -> int:
             print(f"FAIL: {exc.code}: {exc.message}", file=sys.stderr)
             return 1
 
-    print(render(doc, manifest=manifest), end="")
+    print(render(doc, manifest=index), end="")
 
     if args.debug_latency:
         elapsed = time.monotonic() - t0
@@ -191,12 +173,12 @@ def cmd_promote(args: argparse.Namespace) -> int:
 def cmd_sweep(args: argparse.Namespace) -> int:
     """Standalone lazy sweep (no view). Same logic invoked optionally by `view --sweep`."""
     path = Path(args.path or DEFAULT_BACKLOG)
-    manifest_path = Path(args.manifest or DEFAULT_MANIFEST)
+    output_dir = _output_dir(args)
     if not _kill_switch_enabled(Path(args.shield_json or DEFAULT_SHIELD_JSON)):
         print("sweep skipped: backlog.auto_reconcile=false (kill switch active)", file=sys.stderr)
         return 0
-    manifest = _load_manifest(manifest_path)
-    _run_sweep(path=path, manifest=manifest, output_dir=manifest_path.parent)
+    index = scan(output_dir)
+    _run_sweep(path=path, index=index, output_dir=output_dir)
     return 0
 
 
@@ -212,7 +194,7 @@ def cmd_eager_prune(args: argparse.Namespace) -> int:
         return 0
 
     path = Path(args.path or DEFAULT_BACKLOG)
-    manifest_path = Path(args.manifest or DEFAULT_MANIFEST)
+    output_dir = _output_dir(args)
     try:
         doc = read_backlog(path)
     except BacklogInvalid as exc:
@@ -224,11 +206,11 @@ def cmd_eager_prune(args: argparse.Namespace) -> int:
         # Idempotent: entry already gone. No log, no recovery record.
         return 0
 
-    manifest = _load_manifest(manifest_path)
-    plans = _load_plans_from_manifest(manifest, output_dir=manifest_path.parent)
+    index = scan(output_dir)
+    plans = load_plans(index, output_dir=output_dir)
 
     from shield_backlog.reconciler import reconcile, Verdict  # noqa: WPS433
-    decision = reconcile(entry, manifest=manifest or {}, plans=plans)
+    decision = reconcile(entry, manifest=index, plans=plans)
     if decision.verdict != Verdict.REMOVE:
         # Surface why the eager prune declined — caller can log.
         print(
@@ -252,7 +234,7 @@ def cmd_eager_prune(args: argparse.Namespace) -> int:
     return 0
 
 
-def _run_sweep(*, path: Path, manifest: dict | None, output_dir: Path) -> int:
+def _run_sweep(*, path: Path, index: dict, output_dir: Path) -> int:
     """Lazy sweep — iterate all entries, call the reconciler, prune on REMOVE.
     Idempotent (entries already gone are a no-op). Implemented lazily here to
     avoid a hard circular import; reconciler is imported on demand."""
@@ -263,10 +245,10 @@ def _run_sweep(*, path: Path, manifest: dict | None, output_dir: Path) -> int:
         print(f"FAIL: {exc.code}: {exc.message}", file=sys.stderr)
         return 1
 
-    plans = _load_plans_from_manifest(manifest, output_dir=output_dir)
+    plans = load_plans(index, output_dir=output_dir)
     pruned = 0
     for entry in list(doc.get("entries") or []):
-        decision = reconcile(entry, manifest=manifest or {}, plans=plans)
+        decision = reconcile(entry, manifest=index, plans=plans)
         if decision.verdict == Verdict.REMOVE:
             try:
                 remove(
@@ -307,7 +289,8 @@ def main() -> int:
     # view
     v = sub.add_parser("view", help="Render the backlog (optionally with a lazy reconciliation sweep)")
     v.add_argument("--path", help=f"backlog.json path (default {DEFAULT_BACKLOG})")
-    v.add_argument("--manifest", help=f"manifest.json path (default {DEFAULT_MANIFEST})")
+    v.add_argument("--output-dir", dest="output_dir", help=f"Shield output folder to scan (default {DEFAULT_OUTPUT_DIR})")
+    v.add_argument("--manifest", help="Deprecated: use --output-dir. Only the file's folder is used.")
     v.add_argument("--shield-json", dest="shield_json", help=".shield.json path (kill switch)")
     v.add_argument("--sweep", action="store_true", help="Run lazy reconciliation sweep before render")
     v.add_argument("--debug-latency", action="store_true", help="Emit WARN if view+sweep > 1s")
@@ -339,7 +322,8 @@ def main() -> int:
     # sweep
     s = sub.add_parser("sweep", help="Run the lazy reconciliation sweep without rendering")
     s.add_argument("--path", help=f"backlog.json path (default {DEFAULT_BACKLOG})")
-    s.add_argument("--manifest", help=f"manifest.json path (default {DEFAULT_MANIFEST})")
+    s.add_argument("--output-dir", dest="output_dir", help=f"Shield output folder to scan (default {DEFAULT_OUTPUT_DIR})")
+    s.add_argument("--manifest", help="Deprecated: use --output-dir. Only the file's folder is used.")
     s.add_argument("--shield-json", dest="shield_json", help=".shield.json path (kill switch)")
     s.set_defaults(func=cmd_sweep)
 
@@ -350,7 +334,8 @@ def main() -> int:
     )
     e.add_argument("id", help="The transient promotion --backlog-ref entry id")
     e.add_argument("--path", help=f"backlog.json path (default {DEFAULT_BACKLOG})")
-    e.add_argument("--manifest", help=f"manifest.json path (default {DEFAULT_MANIFEST})")
+    e.add_argument("--output-dir", dest="output_dir", help=f"Shield output folder to scan (default {DEFAULT_OUTPUT_DIR})")
+    e.add_argument("--manifest", help="Deprecated: use --output-dir. Only the file's folder is used.")
     e.add_argument("--shield-json", dest="shield_json", help=".shield.json path (kill switch)")
     e.set_defaults(func=cmd_eager_prune)
 

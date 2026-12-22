@@ -127,7 +127,7 @@ def reconcile(
             verdict=Verdict.STAY_NO_MATCH,
             feature=feature, epic=epic_name,
             match_kind=None, gating_plan_json_path=None,
-            reason=f"feature {feature!r} not in manifest.features[]",
+            reason=f"feature {feature!r} has no folder with Shield documents",
         )
     if has_plan is False:
         return RemovalDecision(

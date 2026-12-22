@@ -6,7 +6,7 @@ skill-internal) renders identically (EPIC-2-S1 / EPIC-1-S3 AC).
 Badge string format (PINNED, per backlog SKILL.md):
 
     research ✓  prd ✓  plan –       # mix of present/absent flags
-    not started                      # feature absent from manifest.json
+    not started                      # no feature folder with Shield documents
 """
 from __future__ import annotations
 
