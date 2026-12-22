@@ -43,4 +43,19 @@ Limits:
   writes `trd.md`, not `plan-architecture.md`, and `/plan-review` also writes
   `source-plan.md` and `grades.json`. Both evals would still have failed in RED
   on HTML alone. The `plan-outputs` prompt changed by that one file name.
-- **One run per eval.** The other output-path evals were not run.
+- **One run per eval.**
+
+## After the branch review
+
+`/shield migrate` copied legacy HTML into `outputs/`, which is gitignored, so
+the copies could never be committed. They now go to `plan/1-migrated/`.
+
+| Eval | RED (before the fix) | GREEN |
+|---|---|---|
+| `migrate-outputs` | FAIL 2/3, architecture HTML in `outputs/` | PASS 3/3 |
+
+The remaining output-path evals ran GREEN only, one run each, with no extra
+files: `analyze-plan`, `research`, `implement`, `pm-sync`, `review-ai`,
+`review-backend`, `review-cost`, `review-helm`, `review-k8s`,
+`review-security` and `review-well-architected`. They guard against
+regressions; they have no RED run.
