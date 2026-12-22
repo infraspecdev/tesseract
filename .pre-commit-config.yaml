@@ -33,17 +33,17 @@ repos:
       # ── 4. render-markdown pytest (only when relevant files change) ───────
       - id: render-markdown-tests
         name: render-markdown pytest
-        entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest --with "markdown-it-py>=3,<4" --with "mdit-py-plugins>=0.4,<1" pytest test_render_markdown_toc.py test_render_markdown_root.py test_shared_shell_render.py test_write_shield_assets.py test_migrate_outputs_manifest.py'
+        entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest --with "markdown-it-py>=3,<4" --with "mdit-py-plugins>=0.4,<1" pytest test_render_markdown_toc.py test_render_markdown_root.py test_shared_shell_render.py test_write_shield_assets.py test_shield_index.py test_site_pages.py test_rerender_all.py test_render_output.py test_migrate_outputs.py test_existing_project_compat.py'
         language: system
-        files: '^shield/(scripts/(render-markdown\.py|write_shield_assets\.py|migrate_outputs\.py|test_.*\.py)|templates/.*)$'
+        files: '^shield/(scripts/(render-markdown\.py|render-output\.sh|write_shield_assets\.py|shield_index\.py|site_pages\.py|rerender_all\.py|migrate_outputs\.py|test_.*\.py)|templates/.*)$'
         pass_filenames: false
 
-      # ── 4b. shield-nav.js unit tests (Node's built-in runner, zero deps) ──
+      # ── 4b. site JS unit tests (Node's built-in runner, zero deps) ──
       - id: shield-nav-js-tests
-        name: shield-nav.js node:test
-        entry: bash -c 'node --test shield/templates/shield-nav.test.js'
+        name: shield template node:test
+        entry: bash -c 'node --test shield/templates/shield-nav.test.js shield/templates/shield-dashboard.test.js'
         language: system
-        files: '^shield/templates/shield-nav(\.test)?\.js$'
+        files: '^shield/templates/shield-(nav|dashboard)(\.test)?\.js$'
         pass_filenames: false
 
       # ── 4c. TRD/plan validators + §10 renderer (HLD authoring gates) ──────
