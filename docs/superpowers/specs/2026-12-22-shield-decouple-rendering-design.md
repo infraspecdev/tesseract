@@ -1,7 +1,7 @@
 # Shield: move HTML rendering and the manifest out of the core skills
 
 **Date:** 2026-12-22
-**Status:** Awaiting approval
+**Status:** Approved (2026-12-22)
 **Scope:** PR 1 of 2. PR 2 adds `/shield serve`, a local React viewer.
 
 ## Intent
@@ -43,7 +43,7 @@ the core skills.
 
 | Approach | Trade-off | Outcome |
 |---|---|---|
-| **`/shield render` is the only renderer** | HTML does not refresh by itself until PR 2 | **Proposed** |
+| **`/shield render` is the only renderer** | HTML does not refresh by itself until PR 2 | **Chosen** |
 | Render from a hook after each write | Pages stay fresh, but the coupling is hidden and `serve` makes it redundant | Rejected |
 | Move rendering to its own plugin | Clean boundary, but one more install for code PR 2 deletes | Rejected |
 
