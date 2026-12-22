@@ -130,19 +130,18 @@ For each phase, parse the HTML `detailed-plan.html` using these selectors:
 
 ### 3c. Copy HTML docs to feature folder
 
-For each phase, land artifacts in the new flat layout (no numbered-run subfolders):
-- Copy `phases/<phase>/architecture.html` → `{plan_arch_html}` = `{output_dir}/{feature}/outputs/plan-architecture.html`
-- Copy `phases/<phase>/detailed-plan.html` → `{plan_html}` = `{output_dir}/{feature}/outputs/plan.html`
+These are original documents, so git must keep them. Do NOT put them under `outputs/`, which is gitignored. For each phase:
+- Copy `phases/<phase>/architecture.html` → `{output_dir}/{feature}/plan/1-migrated/architecture.html`
+- Copy `phases/<phase>/detailed-plan.html` → `{output_dir}/{feature}/plan/1-migrated/plan.html`
+
+`/shield render` links to them from there.
 
 Update the `<meta name="sidecar">` tag in each plan HTML to point to the new sidecar path:
 ```html
-<meta name="sidecar" content="../plan.json">
+<meta name="sidecar" content="../../plan.json">
 ```
 
-Replace any old `nav.js` script references (e.g., `<script src="../nav.js">`) with the new path:
-```html
-<script src="nav.js"></script>
-```
+Remove any old `nav.js` script tag (e.g., `<script src="../nav.js"></script>`). That file is not migrated.
 
 ### 3d. Copy review artifacts
 
@@ -165,7 +164,7 @@ If `shield/docs/` exists with Shield v2.x artifacts (plans, research, reviews):
 |----------|----------|
 | `shield/docs/plans/<name>.json` | `{plan_json}` = `{output_dir}/{name}-YYYYMMDD/plan.json` (use file modified date) |
 | `shield/docs/research-YYYYMMDD-HHMMSS.md` | `{research}` = `{output_dir}/{feature}/research.md` |
-| `shield/docs/architecture-YYYYMMDD-HHMMSS.html` | `{plan_arch_html}` = `{output_dir}/{feature}/outputs/plan-architecture.html` |
+| `shield/docs/architecture-YYYYMMDD-HHMMSS.html` | `{output_dir}/{feature}/plan/1-migrated/architecture.html` |
 | `shield/docs/plan-YYYYMMDD-HHMMSS.html` | `{output_dir}/{feature}/plan/1-migrated/plan.html` |
 | `shield/docs/reviews-<ts>/summary/code-review-summary.md` | `{output_dir}/{feature}/code-review/1-migrated/summary.md` |
 | `shield/docs/reviews-<ts>/summary/plan-review-summary.md` | `{output_dir}/{feature}/plan-review/1-migrated/summary.md` |
@@ -196,8 +195,8 @@ Plans (7 phases migrated):
   ✓ {output_dir}/account-migration-YYYYMMDD/plan.json (P6 — 5 stories, 5 with ClickUp IDs)
 
 HTML docs copied to feature folders:
-  ✓ 14 architecture + plan HTML files under {output_dir}/{feature}/outputs/
-    ({plan_html} and {plan_arch_html} — flat layout, no numbered runs)
+  ✓ 14 architecture + plan HTML files under {output_dir}/{feature}/plan/1-migrated/
+    (tracked by git; commit them with plan.json)
   ✓ Meta tags updated to reference sidecar JSON
 
 Reviews:

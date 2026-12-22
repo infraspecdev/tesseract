@@ -16,6 +16,8 @@
   whose plans a stale manifest was hiding.
 - **`/plan-review` always writes the enhanced plan as Markdown**, even when the source
   plan is HTML.
+- **`/shield migrate` keeps old HTML plans in `plan/1-migrated/`**, not in the gitignored
+  `outputs/` folder, so they can be committed.
 - **`/shield init`** suggests ignoring the HTML site instead of committing it, and no
   longer says `/prd` needs `uv`.
 
