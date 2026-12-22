@@ -40,4 +40,4 @@ Write findings under `{review_dir}` = `{output_dir}/{feature}/reviews/code/{date
 Numbered run subfolders (`code-review/{N}-{slug}/`) are gone — runs are date-keyed and never overwrite.
 
 5. Write `{review_summary}`, `{review_detailed}` (agent=finops-analyst), and the side-artifact changes log to the paths above
-8. Ask user which fixes to apply
+6. Ask user which fixes to apply
