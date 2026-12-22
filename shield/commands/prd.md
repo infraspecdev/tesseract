@@ -1,13 +1,13 @@
 ---
 name: prd
 allowed-tools: Read, Write, Bash, Agent, Glob, Grep
-description: Author a new PRD with Shield's 20-section problem-first scaffold (or 10-section lean variant). Includes Terminologies (§2, auto-filled from research+body), Architecture & flows (§5, optional Mermaid), per-story Type labels (new/enhancement/existing) in §8, and auto-generated TOC + rendered Mermaid in prd.html. Supports custom team templates, lean→standard upgrade flow.
-outputs: [prd, prd_html, prd_meta_json]
+description: Author a new PRD with Shield's 20-section problem-first scaffold (or 10-section lean variant). Includes Terminologies (§2, auto-filled from research+body), Architecture & flows (§5, optional Mermaid), and per-story Type labels (new/enhancement/existing) in §8. Supports custom team templates, lean→standard upgrade flow.
+outputs: [prd, prd_meta_json]
 ---
 
 # /prd
 
-Author a PRD interactively. Walks the user through the scaffold; invokes `shield:story-coverage` for story scaffolding; writes `prd.md`, `prd.html`, `prd.meta.json`.
+Author a PRD interactively. Walks the user through the scaffold; invokes `shield:story-coverage` for story scaffolding; writes `prd.md`, `prd.meta.json`.
 
 ## Usage
 
@@ -22,7 +22,6 @@ Author a PRD interactively. Walks the user through the scaffold; invokes `shield
 | Registry key | Resolved path |
 |---|---|
 | `prd` | `{output_dir}/{feature}/prd.md` |
-| `prd_html` | `{output_dir}/{feature}/outputs/prd.html` |
 | `prd_meta_json` | `{output_dir}/{feature}/prd.meta.json` |
 
 `prd.meta.json` is the PRD metadata sidecar (status, sections present, linked plans). `/plan` later updates the `linked_plans` field when it generates a plan against this PRD.
@@ -43,14 +42,13 @@ Author a PRD interactively. Walks the user through the scaffold; invokes `shield
 12. **Walks Section 15** rollout-mechanics, **then Sections 16..20** *(standard only — lean walks §9 Open questions, §10 Out of scope)*
 13. **Builds Terminologies (§2)** — copies from research-transcript glossary, proposes terms via LLM scan of drafted body, user confirms
 14. **Merges custom template** if configured
-15. **Writes** `prd.md`, `prd.html` (rendered via Shield's renderer — includes auto-TOC + Mermaid rendering), `prd.meta.json`
+15. **Writes** `prd.md`, `prd.meta.json`
 
 ## Output
 
 ```
 {output_dir}/{feature}/
 ├── prd.md            ← registry: {prd}      = {feature_dir}/prd.md
-├── outputs/prd.html  ← registry: {prd_html} = {feature_outputs}/prd.html
 └── prd.meta.json     ← side-artifact (metadata sidecar, not in registry)
 ```
 
@@ -62,4 +60,5 @@ Full behavior in `shield/skills/general/prd-docs/SKILL.md`.
 
 - `/prd-review` — multi-persona gap review on this PRD
 - `/plan` — generate technical breakdown from this PRD
+- `/shield render` — view the PRD in a browser, with a table of contents and drawn diagrams
 - `/research` — capture product+tech context before authoring

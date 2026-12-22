@@ -1,6 +1,6 @@
 # PRD Templates
 
-The 20-section problem-first scaffold (standard) and 10-section lean variant. Plus the HTML render template that mirrors prd.md.
+The 20-section problem-first scaffold (standard) and 10-section lean variant.
 
 ## Standard scaffold (20 sections)
 
@@ -246,28 +246,3 @@ flowchart LR
 - **Acceptance criteria (Given/When/Then):**
   - Given <pre>, When <action>, Then <outcome>
 ```
-
-## HTML render template
-
-> The HTML shell is now shared — see `shield/templates/shell.html` and `shield/templates/shield.css`. Skills render via `render-markdown.sh --shell $CLAUDE_PLUGIN_ROOT/templates/shell.html`. Do not inline HTML/CSS here.
-
-`prd.html` is produced by feeding `prd.md` through Shield's CommonMark renderer (`shield/scripts/render-markdown.sh`) into the shared shell. **Do not hand-render the body** — hand-rendering has historically broken nested numbered lists inside bullets, lists that immediately follow an emphasised paragraph, and loose/tight list spacing.
-
-### Render
-
-From the feature directory, render `prd.md` into the shared shell, then refresh the manifest-derived page assets:
-
-```bash
-cd "{output_dir}/{feature}"
-mkdir -p outputs
-"$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-  --md    prd.md \
-  --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-  --out   outputs/prd.html \
-  --assets-root "{output_dir}" \
-  --title "PRD — {feature}"
-
-uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"
-```
-
-**Why this helper and not pandoc / inline conversion / python-markdown:** the helper uses `markdown-it-py`, which implements the CommonMark spec strictly. Three patterns common in PRDs require strict CommonMark handling: (a) numbered sub-lists nested inside bulleted parents at 2-space indent, (b) lists immediately following an emphasised paragraph without a blank-line separator, (c) consistent loose/tight `<li>` wrapping. Hand-rendering and `python-markdown`'s default extensions get all three wrong; pandoc is not always installed.

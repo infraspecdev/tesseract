@@ -5,7 +5,7 @@ description: Use when breaking down a project phase into stories with acceptance
 
 # Plan Docs
 
-**You MUST produce all five artifacts. No exceptions.**
+**You MUST produce all three artifacts. No exceptions.**
 
 ## Output Paths — MANDATORY
 
@@ -16,26 +16,22 @@ Write each artifact using the Write tool to **exactly** these paths:
 | `plan_json` | `{output_dir}/{feature}/plan.json` | Machine-readable sidecar (source of truth for stories/tasks/ACs/design_refs, PM-sync target) |
 | `plan_trd_md` | `{output_dir}/{feature}/trd.md` | Canonical Technical Requirements Document — 14 sections, domain-aware. Replaces the legacy `plan-architecture.md`. |
 | `plan_md` | `{output_dir}/{feature}/plan.md` | Canonical detailed-plan markdown — the "what to do" (narrative view of plan.json) |
-| `plan_trd_html` | `{output_dir}/{feature}/outputs/trd.html` | Rendered TRD HTML (rendered from `{plan_trd_md}`) |
-| `plan_html` | `{output_dir}/{feature}/outputs/plan.html` | Rendered detailed plan HTML (rendered from `{plan_md}`) |
 
-**Legacy keys** (`plan_arch_md`, `plan_arch_html`): kept in `shield/schema/output-paths.yaml` with `deprecated: true` for a transition window. `/plan` no longer writes to them. Existing `plan-architecture.md` files in old feature folders are **never** modified or deleted by `/plan` re-runs — see "Re-run behavior" in `trd-template.md`.
-
-The global dashboard `{output_dir}/index.html` is updated as a side effect of every run (cross-feature artifact, not a per-run deliverable).
+**Legacy key** (`plan_arch_md`): kept in `shield/schema/output-paths.yaml` with `deprecated: true` for a transition window. `/plan` no longer writes to it. Existing `plan-architecture.md` files in old feature folders are **never** modified or deleted by `/plan` re-runs — see "Re-run behavior" in `trd-template.md`.
 
 Where:
 - `{output_dir}` — read from `.shield.json` `output_dir` field (default: `docs/shield`)
 - `{feature}` — `{feature-name}-YYYYMMDD`, derived from plan name in kebab-case (e.g., `input-validation-20260319`)
 
-Numbered run subfolders (`plan/{N}-{slug}/`) are gone — each plan is a single canonical pair of markdown sources at feature root, with rendered HTML under `outputs/`. Re-running `/plan` on the same feature updates the same files (the plan.json sidecar is the source of truth and is updated in place).
+Numbered run subfolders (`plan/{N}-{slug}/`) are gone — each plan is a single canonical pair of markdown sources at feature root. Re-running `/plan` on the same feature updates the same files (the plan.json sidecar is the source of truth and is updated in place).
 
-**Do NOT** use any other path, filename, or directory. The Write tool creates directories automatically. After writing, update `{output_dir}/manifest.json` and regenerate `{output_dir}/index.html`.
+**Do NOT** use any other path, filename, or directory. The Write tool creates directories automatically.
 
-## Critical: Sidecar First, Markdown Second, HTML Last
+## Critical: Sidecar First, Markdown Second
 
-**Always generate the sidecar JSON first, then the markdown sources, then render HTML.** The sidecar (`{plan_json}`) is the structured source of truth for stories/tasks/ACs/design_refs (used by PM-sync and tooling). The markdown files (`{plan_md}`, `{plan_trd_md}`) are the human-readable narrative deliverables — `plan.md` is a markdown render of plan.json's stories with prose context, and `trd.md` is the canonical Technical Requirements Document (14 sections, see `trd-template.md`). The HTML files are rendered from the markdown via `scripts/render-markdown.sh` (the same helper `/prd` uses), so they share the strict CommonMark guarantees.
+**Always generate the sidecar JSON first, then the markdown sources.** The sidecar (`{plan_json}`) is the structured source of truth for stories/tasks/ACs/design_refs (used by PM-sync and tooling). The markdown files (`{plan_md}`, `{plan_trd_md}`) are the human-readable narrative deliverables — `plan.md` is a markdown render of plan.json's stories with prose context, and `trd.md` is the canonical Technical Requirements Document (14 sections, see `trd-template.md`).
 
-When anything changes (AC edits, status updates, PM sync), the sidecar is updated, the markdown is regenerated from the sidecar (plus preserved TRD prose), and the HTML is re-rendered.
+When anything changes (AC edits, status updates, PM sync), the sidecar is updated and the markdown is regenerated from the sidecar (plus preserved TRD prose).
 
 ## Plan Sidecar JSON
 
@@ -57,7 +53,7 @@ The sidecar MUST be written to `{plan_json}` = `{output_dir}/{feature}/plan.json
 
 ## Markdown Sources (canonical)
 
-After the sidecar is created, generate the two markdown source files. These are the canonical, human-readable deliverables. HTML is rendered from them.
+After the sidecar is created, generate the two markdown source files. These are the canonical, human-readable deliverables.
 
 ### 1. `{plan_trd_md}` — Technical Requirements Document
 
@@ -94,37 +90,7 @@ The "what to do" — stories rendered as markdown from the sidecar plus narrativ
 4. Story sections — each rendered from the sidecar data (description, tasks, ACs)
 5. A sidecar back-reference line at the top: `<!-- sidecar: ./plan.json -->`
 
-## HTML Render
-
-After the markdown sources are written, render both into `{output_dir}/{feature}/outputs/` using `render-markdown.sh` with the shared shell at `$CLAUDE_PLUGIN_ROOT/templates/shell.html` (strict CommonMark + plugins):
-
-```bash
-cd "{output_dir}/{feature}"
-mkdir -p outputs
-
-# TRD
-"$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-  --md    trd.md \
-  --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-  --out   outputs/trd.html \
-  --assets-root "{output_dir}" \
-  --title "TRD — {feature}"
-
-# Detailed plan
-"$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-  --md    plan.md \
-  --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-  --out   outputs/plan.html \
-  --assets-root "{output_dir}" \
-  --title "Plan — {feature}"
-
-# Refresh manifest-derived page assets (manifest.js + static assets)
-uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"
-```
-
-The shared shell wires nav, dashboard, and mermaid client-side via `manifest.js` + the static assets refreshed by `write_shield_assets.py`. Do NOT write per-skill `.shell.html` files.
-
-### Story Format in HTML
+### Story format
 
 Each story renders from the sidecar JSON:
 
@@ -144,12 +110,6 @@ Each story renders from the sidecar JSON:
 └───────────────────────────────────────────────────────┘
 ```
 
-## CSS & HTML Templates
-
-See `templates.md` in this skill directory for CSS and HTML scaffolding. Key rules:
-- h1/blockquote accent: `#1a73e8` (blue)
-- `max-width: 900px` for architecture, `960px` for detailed plan
-
 ## Step Skeleton
 
 At startup, call execute-steps to register these steps. Execute them in order, updating status after each.
@@ -165,8 +125,6 @@ At startup, call execute-steps to register these steps. Execute them in order, u
 | 3b | Apply `shield:writing-style` to author-written TRD/plan prose (preamble/narrative sections only — NEVER the marker-wrapped rendered regions like §10 Milestones, and never `{plan_json}` values) | always | Yes |
 | 4 | Generate `{plan_trd_md}` per the 14-section TRD template (atomic write, provenance stamp) | always | Yes |
 | 5 | Generate `{plan_md}` (detailed plan markdown) | always | Yes |
-| 6 | Render `{plan_trd_html}` and `{plan_html}` via render-markdown.sh | always | Yes |
-| 7 | Update manifest + index.html | always | Yes |
 
 ## Workflow
 
@@ -210,9 +168,8 @@ Before generating stories, resolve milestones:
    - **Before drafting §7**, run the **architecture elicitation Q&A** from `shield/skills/general/architecture-authoring.md` at the *Container* level. Auto-fill from research/PRD and confirm; ask only the gaps; route unknowns to §12 Open Questions (never fabricate). §7 MUST contain at least one Mermaid `flowchart` + one `sequenceDiagram`; ASCII box-art fails `validate_trd.py`. When emitting Mermaid diagrams, follow `shield/skills/general/mermaid-authoring.md` (hard syntax rules — no semicolons, no reserved-word actors, balanced blocks).
    - **§10 Milestones is rendered, not hand-written.** Compute the §10 body by calling `uv run shield/scripts/render_trd_section.py milestones {plan_json}` and inject the marker-wrapped stdout verbatim under the `## §10 Milestones {#milestones}` heading (keep the §10 *preamble* paragraphs from `trd-template.md` above the markers). `plan.json` `milestones[]` is the single source of truth; the bytes between `<!-- BEGIN rendered:milestones … -->` and `<!-- END rendered:milestones -->` are deterministic from the sidecar, so a re-run of `/plan` with an unchanged `milestones[]` produces a byte-identical §10. Drift is caught at review time by `validate_trd.py`'s `milestone_drift` Critical error.
 7. **Generate `{plan_md}`** (detailed plan markdown) — renders stories from the sidecar as markdown sections; includes a `<!-- sidecar: ./plan.json -->` reference at top
-8. **Render HTML** — invoke `render-markdown.sh` per the "HTML Render" section above to produce `{plan_trd_html}` and `{plan_html}` under `{output_dir}/{feature}/outputs/`
-9. **Invoke `shield:summarize`** — produce a plan summary
-10. **Offer next steps:**
+8. **Invoke `shield:summarize`** — produce a plan summary. End the report with: "To view it in a browser, run `/shield render`."
+9. **Offer next steps:**
    - `/plan-review` — multi-agent review of the plan
    - `/pm-sync` — sync stories to project management tool
 
@@ -366,14 +323,13 @@ LLD drafts emitted:
 
 | Mistake | Fix |
 |---|---|
-| Writing only the markdown without HTML render | You MUST produce all 5 artifacts: `{plan_json}` + `{plan_md}` + `{plan_trd_md}` + `{plan_html}` + `{plan_trd_html}` |
-| Skipping HTML because "it's simpler" | HTML is required. Render from the markdown via `render-markdown.sh`. Hand-rendered HTML or pandoc/python-markdown output is NOT acceptable (same rules as `/prd`) |
-| Generating markdown or HTML without the sidecar | Always write `{plan_json}` first; markdown is derived from it, HTML is derived from markdown |
+| Skipping one of the three artifacts | You MUST produce `{plan_json}` + `{plan_md}` + `{plan_trd_md}` |
+| Generating markdown without the sidecar | Always write `{plan_json}` first; markdown is derived from it |
 | Writing `plan-architecture.md` instead of `trd.md` | The plan-architecture.md path is deprecated. Always write the 14-section TRD to `{plan_trd_md}` = `{output_dir}/{feature}/trd.md`. Existing `plan-architecture.md` files are left in place but never created or overwritten by `/plan`. |
 | Omitting the `{#section-id}` anchor on TRD headers | Every TRD section header MUST carry the kebab-case anchor from `shield/schema/trd-sections.yaml`. The validator and `/plan-review` reject TRDs without anchors. |
 | Leaving a TRD section body as "TBD" or empty | Either fill the section with concrete content OR write `n/a — <reason>` on a single line. Vague TBDs and silent omissions fail the eval. |
 | Writing an extra (15th+) section in the TRD | The slug allow-list in `trd-sections.yaml` is exhaustive. Drift-by-addition fails the eval. |
-| Writing under a numbered run folder (`plan/{N}-{slug}/`) | Numbered run subfolders are gone — write the markdown sources flat at `{output_dir}/{feature}/` and render HTML under `{output_dir}/{feature}/outputs/` |
+| Writing under a numbered run folder (`plan/{N}-{slug}/`) | Numbered run subfolders are gone — write the markdown sources flat at `{output_dir}/{feature}/` |
 | Vague acceptance criteria | Testable: specific commands, measurable states |
 | Missing acceptance criteria on stories | Every story MUST have at least 1 criterion |
 | Missing `design_refs[]` on stories | Every story SHOULD carry at least one TRD design_ref. LLD refs may be TODO placeholders until `/lld` lands. |
