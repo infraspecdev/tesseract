@@ -18,12 +18,15 @@ ASSETS = ["shield.css", "shield-nav.js", "shield-dashboard.js", "index.html"]
 def test_emits_manifest_js_and_copies_assets():
     with tempfile.TemporaryDirectory() as t:
         out = Path(t)
-        manifest = {"schema_version": "2.1", "features": [{"name": "feat-a"}]}
-        (out / "manifest.json").write_text(json.dumps(manifest))
+        (out / "feat-a").mkdir()
+        (out / "feat-a" / "prd.md").write_text("# PRD\n")
         wsa.write_assets(out)
         mjs = (out / "manifest.js").read_text()
         assert mjs.startswith("window.SHIELD_MANIFEST = ")
         payload = re.sub(r"^window\.SHIELD_MANIFEST = ", "", mjs).rstrip().rstrip(";")
-        assert json.loads(payload) == manifest
+        features = json.loads(payload)["features"]
+        assert [f["name"] for f in features] == ["feat-a"]
+        assert features[0]["pages"] == [
+            {"label": "PRD", "href": "feat-a/outputs/prd.html", "tag": "prd"}]
         for a in ASSETS:
             assert (out / a).is_file(), f"missing copied asset {a}"

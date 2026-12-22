@@ -118,3 +118,8 @@ def test_cli_prints_the_scan_as_json(tmp_path):
         capture_output=True, text=True, check=True,
     )
     assert json.loads(res.stdout) == scan(tmp_path)
+
+
+def test_folder_with_only_detailed_reports_is_a_feature(tmp_path):
+    tree(tmp_path, "f/reviews/code/2026-01-01/detailed/sre.md")
+    assert feat(tmp_path)["reviews"]["code"] == {"count": 0, "entries": []}

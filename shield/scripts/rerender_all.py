@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Re-render every Shield source markdown into the shared shell.
 
-Walks {output_dir} for known source docs (and review summaries) and renders
-each to its outputs/ HTML via render-markdown.sh + templates/shell.html, then
-writes the shared assets. Idempotent — safe to re-run.
+Renders every Markdown document and review that shield_index finds to its
+outputs/ HTML via render-markdown.sh + templates/shell.html. Idempotent — safe
+to re-run.
 """
 from __future__ import annotations
 
@@ -13,17 +13,11 @@ import sys
 from pathlib import Path
 
 SCRIPT_DIR = Path(__file__).resolve().parent
+sys.path.insert(0, str(SCRIPT_DIR))
+from site_pages import render_jobs  # noqa: E402
+
 SHELL = SCRIPT_DIR.parent / "templates" / "shell.html"
 RENDER_SH = SCRIPT_DIR / "render-markdown.sh"
-
-# (source-md-relative-to-feature, output-html-relative-to-feature, title-prefix)
-DOC_MAP = [
-    ("research.md", "outputs/research.html", "Research"),
-    ("prd.md", "outputs/prd.html", "PRD"),
-    ("trd.md", "outputs/trd.html", "TRD"),
-    ("plan.md", "outputs/plan.html", "Plan"),
-    ("plan-architecture.md", "outputs/plan-architecture.html", "Architecture"),
-]
 
 
 def _render(md: Path, out: Path, title: str, output_dir: Path) -> None:
@@ -36,31 +30,10 @@ def _render(md: Path, out: Path, title: str, output_dir: Path) -> None:
 
 
 def rerender_all(output_dir: Path) -> int:
-    count = 0
-    for feature in sorted(p for p in output_dir.iterdir() if p.is_dir()):
-        if feature.name == "outputs":
-            continue
-        for src_name, out_rel, prefix in DOC_MAP:
-            md = feature / src_name
-            if md.is_file():
-                _render(md, feature / out_rel, f"{prefix} — {feature.name}", output_dir)
-                count += 1
-        for summary in feature.glob("reviews/*/*/summary.md"):
-            rel = summary.relative_to(feature).with_suffix(".html")
-            _render(summary, feature / "outputs" / rel,
-                    f"Review — {feature.name}", output_dir)
-            count += 1
-        for enhanced in feature.glob("reviews/*/*/enhanced-*.md"):
-            rel = enhanced.relative_to(feature).with_suffix(".html")
-            _render(enhanced, feature / "outputs" / rel,
-                    f"Review — {feature.name}", output_dir)
-            count += 1
-        for detailed in feature.glob("reviews/*/*/detailed/*.md"):
-            rel = detailed.relative_to(feature).with_suffix(".html")
-            _render(detailed, feature / "outputs" / rel,
-                    f"Review — {feature.name}", output_dir)
-            count += 1
-    print(f"rerender_all: rendered {count} page(s)")
+    jobs = render_jobs(output_dir)
+    for md, out, title in jobs:
+        _render(md, out, title, output_dir)
+    print(f"rerender_all: rendered {len(jobs)} page(s)")
     return 0
 
 

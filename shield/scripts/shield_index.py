@@ -38,7 +38,7 @@ _ARTIFACT_KINDS = {
     "plan_arch_md": "architecture",
 }
 
-_REVIEW_TYPES = ("prd", "plan", "code")
+REVIEW_TYPES = ("prd", "plan", "code")
 _NUMBERED_RUN = re.compile(r"^(\d+)-")
 _DATED_RUN = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$")
 
@@ -68,12 +68,17 @@ def _find_document(feature: Path, flat: str, run_dir: str | None, run_file: str 
     return None
 
 
-def _reviews(feature: Path, review_type: str, output_dir: Path) -> dict:
+def review_runs(feature: Path, review_type: str) -> list[Path]:
+    """Every review run folder, oldest first: numbered runs, then dated ones."""
     dated_root = feature / "reviews" / review_type
     dated = sorted((d for d in dated_root.iterdir() if d.is_dir()), key=_dated_key) if dated_root.is_dir() else []
+    return [*_numbered_runs(feature / f"{review_type}-review"), *dated]
+
+
+def _reviews(feature: Path, review_type: str, output_dir: Path) -> dict:
     entries = [
         {"date": run.name, "path": (run / "summary.md").relative_to(output_dir).as_posix()}
-        for run in [*_numbered_runs(feature / f"{review_type}-review"), *dated]
+        for run in review_runs(feature, review_type)
         if (run / "summary.md").is_file()
     ]
     if not entries:
@@ -97,11 +102,13 @@ def _feature(feature: Path, output_dir: Path) -> dict | None:
         elif html and (feature / "outputs" / html).is_file():
             migrated[kind] = feature / "outputs" / html
     llds = sorted(p for p in feature.glob("lld-*.md") if p.is_file())
-    reviews = {rt: _reviews(feature, rt, output_dir) for rt in _REVIEW_TYPES}
+    reviews = {rt: _reviews(feature, rt, output_dir) for rt in REVIEW_TYPES}
 
     # outputs/ is gitignored and outlives branch switches, so HTML there never
     # makes a folder a feature on its own.
-    if not (sources or llds or any(r["count"] for r in reviews.values())):
+    has_review = any(next(run.rglob("*.md"), None)
+                     for rt in REVIEW_TYPES for run in review_runs(feature, rt))
+    if not (sources or llds or has_review):
         return None
 
     found = {**sources, **migrated}

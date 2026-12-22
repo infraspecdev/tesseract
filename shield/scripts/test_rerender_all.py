@@ -3,7 +3,6 @@ including enhanced-* and detailed/* review docs (regression: those were skipped)
 from __future__ import annotations
 
 import importlib.util
-import json
 import subprocess
 from pathlib import Path
 
@@ -17,7 +16,6 @@ def _fixture(root: Path) -> None:
     """A feature with a main doc + a plan review that has summary, enhanced, detailed."""
     feat = root / "feat-x"
     (feat).mkdir(parents=True)
-    (root / "manifest.json").write_text(json.dumps({"schema_version": "2.1", "features": []}))
     (feat / "prd.md").write_text("# PRD\n\nbody\n")
     rev = feat / "reviews" / "plan" / "2026-06-08"
     (rev / "detailed").mkdir(parents=True)
