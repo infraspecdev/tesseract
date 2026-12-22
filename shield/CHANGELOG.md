@@ -1,5 +1,39 @@
 # Shield — Changelog
 
+## 2.33.0 — 2026-12-22 — Skills stop rendering HTML
+
+### Changed
+- **Skills write Markdown and JSON only.** `/prd`, `/plan`, `/research`, the reviews and
+  the other commands no longer build HTML. `/shield render` is the only command that does.
+  **HTML no longer refreshes on its own:** run `/shield render` after a change to update
+  the site.
+- **`manifest.json` is gone.** Shield finds features by scanning the folders
+  (`shield/scripts/shield_index.py`), so the feature list can no longer go stale. An
+  existing `manifest.json` is ignored and can be deleted.
+- **Older projects need no migration.** Numbered folders such as `plan/1-initial/` are
+  read in place, and so are HTML-only plans.
+- **`/backlog` reads the folders.** The first cleanup after upgrading may remove items
+  whose plans a stale manifest was hiding.
+- **`/plan-review` always writes the enhanced plan as Markdown**, even when the source
+  plan is HTML.
+- **`/shield init`** suggests ignoring the HTML site instead of committing it, and no
+  longer says `/prd` needs `uv`.
+
+### Added
+- **More pages in `/shield render`:** feature LLDs, and reviews in numbered folders.
+- **Render separation check** (`shield/scripts/check_render_separation.py`), run in CI and
+  pre-commit. It fails when a skill, command, agent or hook renders HTML.
+- **Evals now fail on unexpected HTML or a manifest.** RED→GREEN notes are in
+  `shield/evals/output-paths/RED-GREEN.md`.
+
+### Deprecated
+- **`backlog_store.py --manifest`.** Use `--output-dir`. The old flag still works and
+  prints a warning; only the folder it points to is used.
+
+### Removed
+- `shield/skills/general/manifest-schema.md` and the `manifest` path in
+  `shield/schema/output-paths.yaml`.
+
 ## 2.32.0 — 2026-12-08 — `/review` runs the backend domain
 
 ### Fixed
