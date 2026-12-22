@@ -31,7 +31,7 @@ this branch. "Extra files" are files no pattern in the eval expects. HTML and
 | `plan-outputs` | FAIL | 8: 7 site files and `trd.md` | PASS 4/4 | 0 |
 | `prd-outputs` | FAIL | 7: site files and `manifest.json` | PASS 2/2 | 0 |
 | `prd-review-outputs` | FAIL | 8: site files and `manifest.json` | PASS 5/5 | 0 |
-| `plan-review-outputs` | FAIL | 11: 9 site files and `manifest.json`, `grades.json`, `source-plan.md` | PASS 5/5 | 0 |
+| `plan-review-outputs` | FAIL | 11: 8 site files, `manifest.json`, `grades.json` and `source-plan.md` | PASS 5/5 | 0 |
 | `review-outputs` | PASS 2/2 | 0 | PASS 2/2 | 0 |
 | `prd-docs/05-end-to-end-render` | not run | – | PASS 8/8 and 2/2 | 0 |
 
