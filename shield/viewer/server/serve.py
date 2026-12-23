@@ -110,7 +110,20 @@ def _exit_cleanly(signum, frame):
     sys.exit(0)
 
 
+def _exit_without(parent: int):
+    """A check that ends the viewer once it has another parent than this one.
+
+    SIGKILL to `uv run` cannot be passed on, and would leave the viewer running with
+    nothing to stop it. Only a change counts, so one that a service manager started,
+    or that had no parent of its own from the start, keeps running."""
+    def check():
+        if os.getppid() != parent:
+            sys.exit(0)
+    return check
+
+
 def main() -> int:
+    parent = os.getppid()
     for signum in (signal.SIGINT, signal.SIGTERM):
         signal.signal(signum, _exit_cleanly)
     arguments = _arguments()
@@ -136,6 +149,8 @@ def main() -> int:
     # "." would say nothing: a folder can be its own project root.
     shown = folder.as_posix() if folder.parts else project.docs_dir
     print(f"Reading {shown}. Pages update as files change.", flush=True)
+    # serve_forever() calls this about twice a second.
+    server.service_actions = _exit_without(parent)
     with server:
         server.serve_forever()
     return 0

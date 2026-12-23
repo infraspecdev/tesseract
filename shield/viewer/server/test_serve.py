@@ -38,11 +38,11 @@ class Viewer:
     def __init__(self, process):
         self.process = process
 
-    def lines(self):
-        """The two lines it prints, with a time limit."""
+    def lines(self, count=2):
+        """The lines it prints, two of them by default, with a time limit."""
         out, data = self.process.stdout.fileno(), b""
         deadline = time.monotonic() + 30
-        while data.count(b"\n") < 2:
+        while data.count(b"\n") < count:
             ready = select.select([out], [], [], max(deadline - time.monotonic(), 0))[0]
             chunk = os.read(out, 4096) if ready else b""
             assert chunk, (data, self.process.poll())
@@ -375,3 +375,66 @@ def test_running_inside_a_python_project_leaves_it_unchanged(start, repo):
     viewer.process.terminate()
     assert viewer.finish()[0] == 0
     assert _hashes(repo) == before
+
+
+UV = ("uv", "run", "--no-project", "--python", ">=3.11", str(SERVE))
+# The server looks for its parent about twice a second.
+SEVERAL_LOOKS = 2.0
+
+
+def _accepts(port):
+    try:
+        socket.create_connection(("127.0.0.1", port), timeout=1).close()
+    except OSError:
+        return False
+    return True
+
+
+@pytest.fixture
+def kill_later():
+    """Process ids to stop afterwards, for processes that are not our children."""
+    pids = []
+    yield pids.append
+    for pid in pids:
+        try:
+            os.kill(pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+
+def test_killing_uv_ends_the_server_and_frees_its_port(start, repo, kill_later):
+    port = _free_port()
+    uv = start("--port", port, cwd=repo, command=UV)
+    assert uv.port() == port
+    [server] = map(int, subprocess.check_output(["pgrep", "-P", str(uv.process.pid)]).split())
+    kill_later(server)
+    time.sleep(SEVERAL_LOOKS)
+    assert _health(port)["app"] == "shield-viewer"  # a normal start keeps running
+
+    uv.process.kill()
+
+    # The server holds uv's output open, so this returns only once it has ended.
+    assert uv.finish() == (-signal.SIGKILL, "", "")
+    assert not _accepts(port)
+    # Free again: the next one gets the same port.
+    assert start("--port", port, cwd=repo).port() == port
+
+
+def test_server_that_starts_without_its_first_parent_keeps_running(start, repo, kill_later):
+    """As under a service manager: whatever adopted it is its parent from the start."""
+    port = _free_port()
+    # The inner shell waits until its parent, the outer one, is gone. Then it becomes
+    # the server.
+    inner = 'while [ "$(ps -o ppid= -p $$)" -eq "$first" ]; do sleep 0.05; done; exec "$@"'
+    outer = 'first=$$ sh -c "$0" sh "$@" & echo $!'
+    viewer = start("--port", port, cwd=repo,
+                   command=("sh", "-c", outer, inner, sys.executable, str(SERVE)))
+    pid = int(viewer.lines(3)[0])
+    kill_later(pid)
+    assert viewer.process.wait(timeout=5) == 0
+
+    time.sleep(SEVERAL_LOOKS)
+
+    assert _health(port)["app"] == "shield-viewer"
+    os.kill(pid, signal.SIGTERM)
+    assert viewer.finish() == (0, "", "")
