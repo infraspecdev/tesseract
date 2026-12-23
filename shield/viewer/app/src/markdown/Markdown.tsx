@@ -193,7 +193,8 @@ function read(path: string, text: string, previous?: Shown): Shown {
   // Called, not rendered: it has no hooks, and the headings are then known at once.
   const { props } = ReactMarkdown({
     children: text,
-    remarkPlugins: [remarkGfm, remarkFrontmatter, [remarkFindHeadings, { found }]],
+    // One tilde is only a tilde, as in "~5 min".
+    remarkPlugins: [[remarkGfm, { singleTilde: false }], remarkFrontmatter, [remarkFindHeadings, { found }]],
     // Without a prefix, because the sanitiser adds the same one.
     remarkRehypeOptions: { clobberPrefix: "" },
     rehypePlugins: [rehypeRaw, [rehypeSanitize, SCHEMA], [rehypeAddress, { path, found, headings }],

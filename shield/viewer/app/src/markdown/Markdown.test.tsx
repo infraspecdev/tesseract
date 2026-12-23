@@ -180,3 +180,10 @@ it("keeps the elements of a document when blocks of the same kind are added abov
   const removed = changes.takeRecords().flatMap(({ removedNodes }) => [...removedNodes]);
   expect(removed.filter((node) => node instanceof Element)).toEqual([]);
 });
+
+it("strikes through only between two tildes, as the old site did", () => {
+  const container = show("Takes ~5 min~ or ~~an hour~~.\n\nFrom ~1 to ~2 days.");
+  expect(find(container, "del").map((one) => one.textContent)).toEqual(["an hour"]);
+  expect(container.textContent).toContain("Takes ~5 min~ or an hour.");
+  expect(container.textContent).toContain("From ~1 to ~2 days.");
+});
