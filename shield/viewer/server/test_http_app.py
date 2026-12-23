@@ -115,8 +115,17 @@ def test_search_route(server):
     result = _json(server, "/api/search?q=prd")
 
     assert [r["path"] for r in result["results"]] == ["docs/shield/f/prd.md"]
-    assert _json(server, "/api/search?q=p") == {"results": [], "truncated": False}
-    assert _json(server, "/api/search") == {"results": [], "truncated": False}
+    assert result["more"] == {}
+    assert _json(server, "/api/search?q=p") == {"results": [], "more": {}, "truncated": False}
+    assert _json(server, "/api/search") == {"results": [], "more": {}, "truncated": False}
+
+
+def test_search_route_says_how_many_more_lines_match(server, project):
+    _write(project.docs_dir, "f/many.md", "needle\n" * 7)
+
+    result = _json(server, "/api/search?q=needle")
+
+    assert (len(result["results"]), result["more"]) == (5, {"docs/shield/f/many.md": 2})
 
 
 @pytest.mark.parametrize("name", ["a b.md", "a#b.md", "100%.md", "résumé.md", "a+b&c?.md"])

@@ -26,7 +26,7 @@ def _search(project, query, **options):
 def test_matches_are_case_insensitive_with_line_numbers(project):
     _write(project, "docs/shield/f/prd.md", "# Title\n\n  An Atomic write.\nnothing\nATOMIC\n")
 
-    assert _search(project, "atomic") == {"truncated": False, "results": [
+    assert _search(project, "atomic") == {"truncated": False, "more": {}, "results": [
         {"path": "docs/shield/f/prd.md", "title": "PRD", "feature": "f",
          "line": 3, "text": "An Atomic write."},
         {"path": "docs/shield/f/prd.md", "title": "PRD", "feature": "f",
@@ -69,6 +69,42 @@ def test_at_most_five_matches_per_document(project):
     assert result["truncated"] is False
 
 
+@pytest.mark.parametrize("matching,more", [(5, None), (6, 1), (40, 35)])
+def test_more_counts_the_matching_lines_after_five(project, matching, more):
+    _write(project, "docs/shield/f/prd.md", "needle needle\nother\n" * matching)
+
+    result = _search(project, "needle")
+
+    assert len(result["results"]) == 5
+    assert result["more"] == ({"docs/shield/f/prd.md": more} if more else {})
+
+
+def test_more_is_counted_for_each_document(project):
+    _write(project, "docs/shield/f/prd.md", "needle\n" * 13)
+    _write(project, "docs/shield/f/trd.md", "needle\n" * 2)
+    _write(project, "docs/shield/note.md", "needle\n" * 7)
+
+    assert _search(project, "needle")["more"] == {
+        "docs/shield/f/prd.md": 8, "docs/shield/note.md": 2}
+
+
+@pytest.mark.parametrize("limit,truncated,more", [
+    # The limit cuts the first document: what it has after its five is not said.
+    (4, True, {}),
+    # All five of the first document are in, so what it has more is known.
+    (5, True, {"docs/shield/f/prd.md": 3}),
+    (7, True, {"docs/shield/f/prd.md": 3}),
+    (10, False, {"docs/shield/f/prd.md": 3, "docs/shield/f/trd.md": 1}),
+])
+def test_more_when_truncated(project, limit, truncated, more):
+    _write(project, "docs/shield/f/prd.md", "needle\n" * 8)
+    _write(project, "docs/shield/f/trd.md", "needle\n" * 6)
+
+    result = _search(project, "needle", limit=limit)
+
+    assert (len(result["results"]), result["truncated"], result["more"]) == (limit, truncated, more)
+
+
 @pytest.mark.parametrize("limit,count,truncated", [(2, 2, True), (3, 3, False)])
 def test_limit_sets_truncated(project, limit, count, truncated):
     _write(project, "docs/shield/f/prd.md", "needle\n" * 3)
@@ -82,7 +118,7 @@ def test_limit_sets_truncated(project, limit, count, truncated):
 def test_short_query_returns_nothing(project, query):
     _write(project, "docs/shield/f/prd.md", "a  a   a\n")
 
-    assert _search(project, query) == {"results": [], "truncated": False}
+    assert _search(project, query) == {"results": [], "more": {}, "truncated": False}
 
 
 def test_index_entry_that_now_links_outside_is_not_searched(project):

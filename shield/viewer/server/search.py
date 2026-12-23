@@ -22,30 +22,37 @@ def _lines(project: Project, path: str) -> list[str]:
         return []
 
 
-def _matches(project: Project, index: dict, needle: str) -> Iterator[dict]:
+def _matches(project: Project, index: dict, needle: str) -> Iterator[list[dict]]:
+    """Every matching line, one list for each document that has any."""
     features = {path: feature["id"] for feature in index["features"]
                 for path in catalog.document_paths(feature)}
     for path, ref in catalog.document_paths(index).items():
         if ref["format"] != "md":
             continue
-        found = 0
-        for number, line in enumerate(_lines(project, path), start=1):
-            if needle in line.casefold():
-                yield {"path": path, "title": ref["title"], "feature": features.get(path),
-                       "line": number, "text": line.strip()}
-                found += 1
-                if found == _PER_DOCUMENT:
-                    break
+        matches = [
+            {"path": path, "title": ref["title"], "feature": features.get(path),
+             "line": number, "text": line.strip()}
+            for number, line in enumerate(_lines(project, path), start=1)
+            if needle in line.casefold()]
+        if matches:
+            yield matches
 
 
 def search(project: Project, index: dict, query: str, limit: int = 100) -> dict:
-    """Lines containing query, ignoring case, in index order. feature is the
-    feature's id, or None for design docs and other files."""
+    """Lines containing query, ignoring case, in index order, at most five from a
+    document. feature is the feature's id, or None for design docs and other files.
+    more says, by path, how many further lines match in a document whose five are
+    all in the results."""
     needle = query.strip().casefold()
     results: list[dict] = []
+    more: dict[str, int] = {}
     if len(query.strip()) >= _MIN_QUERY:
-        for match in _matches(project, index, needle):
-            if len(results) == limit:
-                return {"results": results, "truncated": True}
-            results.append(match)
-    return {"results": results, "truncated": False}
+        for matches in _matches(project, index, needle):
+            shown = matches[:_PER_DOCUMENT]
+            room = limit - len(results)
+            results += shown[:room]
+            if len(shown) > room:
+                return {"results": results, "more": more, "truncated": True}
+            if len(matches) > len(shown):
+                more[shown[0]["path"]] = len(matches) - len(shown)
+    return {"results": results, "more": more, "truncated": False}
