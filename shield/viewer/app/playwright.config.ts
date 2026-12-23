@@ -4,8 +4,6 @@ import { defineConfig, devices } from "@playwright/test";
  * after changing src/. */
 export default defineConfig({
   testDir: "e2e",
-  // Slow, and only for the change from the old HTML site. See the file.
-  testIgnore: process.env.COMPARE_OLD_SITE ? [] : "compare.spec.ts",
   fullyParallel: true,
   forbidOnly: Boolean(process.env.CI),
   // A test that passes only now and then hides a defect.

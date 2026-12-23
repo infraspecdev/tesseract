@@ -336,23 +336,13 @@ else
 fi
 echo ""
 
-# --- 10. Markdown Renderer ---
-echo "10. Markdown Renderer"
-if command -v uv &>/dev/null; then
-  run_test_verbose "render-markdown handles CommonMark nested lists" \
-    "$SHIELD_ROOT/tests/test-render-markdown.py"
-else
-  echo "  ⚠ uv not installed, skipping render-markdown test"
-fi
-echo ""
-
-# --- 11. Devcontainer Static Checks ---
-echo "11. Devcontainer Static Checks"
+# --- 10. Devcontainer Static Checks ---
+echo "10. Devcontainer Static Checks"
 run_test_verbose "devcontainer files valid" "$SHIELD_ROOT/tests/test-devcontainer-files.sh"
 echo ""
 
-# --- 12. Stack Detection ---
-echo "12. Stack Detection"
+# --- 11. Stack Detection ---
+echo "11. Stack Detection"
 if command -v uv &>/dev/null; then
   run_test_verbose "detect_stack tests pass" bash -c \
     "cd '$SHIELD_ROOT/scripts' && uv run --with pytest pytest test_detect_stack.py -q 2>&1"
@@ -361,8 +351,8 @@ else
 fi
 echo ""
 
-# --- 13. Devcontainer Feature Map ---
-echo "13. Devcontainer Feature Map"
+# --- 12. Devcontainer Feature Map ---
+echo "12. Devcontainer Feature Map"
 if command -v uv &>/dev/null; then
   run_test_verbose "feature-map.json validates" bash -c \
     "cd '$SHIELD_ROOT/skills/devcontainer' && uv run --with jsonschema --with pytest pytest -q 2>&1"
@@ -371,8 +361,8 @@ else
 fi
 echo ""
 
-# --- 14. Devcontainer Composer ---
-echo "14. Devcontainer Composer"
+# --- 13. Devcontainer Composer ---
+echo "13. Devcontainer Composer"
 if command -v uv &>/dev/null; then
   run_test_verbose "compose_devcontainer tests pass" bash -c \
     "cd '$SHIELD_ROOT/scripts' && uv run --with pytest pytest test_compose_devcontainer.py -q 2>&1"
@@ -381,8 +371,8 @@ else
 fi
 echo ""
 
-# --- 15. Devcontainer Gate ---
-echo "15. Devcontainer Gate"
+# --- 14. Devcontainer Gate ---
+echo "14. Devcontainer Gate"
 if command -v uv &>/dev/null; then
   run_test_verbose "devcontainer_gate tests pass" bash -c \
     "cd '$SHIELD_ROOT/scripts' && uv run --with pytest pytest test_devcontainer_gate.py -q 2>&1"
@@ -391,8 +381,8 @@ else
 fi
 echo ""
 
-# --- 16. Init Devcontainer Integration ---
-echo "16. Init Devcontainer Integration"
+# --- 15. Init Devcontainer Integration ---
+echo "15. Init Devcontainer Integration"
 if command -v uv &>/dev/null; then
   run_test_verbose "init-devcontainer scaffolds fixtures correctly" \
     "$SHIELD_ROOT/tests/test-init-devcontainer.sh"
@@ -401,8 +391,8 @@ else
 fi
 echo ""
 
-# --- 17. TRD/Plan Validators + Renderer ---
-echo "17. TRD/Plan Validators + Renderer"
+# --- 16. TRD/Plan Validators + Renderer ---
+echo "16. TRD/Plan Validators + Renderer"
 if command -v uv &>/dev/null; then
   run_test_verbose "validate_trd HLD §7 gate tests pass" bash -c \
     "cd '$SHIELD_ROOT/scripts' && uv run --with pytest --with pyyaml pytest test_validate_trd_hld.py -q 2>&1"
@@ -421,20 +411,20 @@ else
 fi
 echo ""
 
-# --- 18. Folder Index and Render Separation ---
-echo "18. Folder Index and Render Separation"
-run_test_verbose "only /shield render builds HTML" \
+# --- 17. Folder Index and Render Separation ---
+echo "17. Folder Index and Render Separation"
+run_test_verbose "no skill or command renders HTML" \
   python3 "$SHIELD_ROOT/scripts/check_render_separation.py" --root "$REPO_ROOT"
 if command -v uv &>/dev/null; then
-  run_test_verbose "folder index, site and separation tests pass" bash -c \
-    "cd '$SHIELD_ROOT/scripts' && uv run --with pytest pytest test_check_render_separation.py test_shield_index.py test_site_pages.py test_render_output.py test_existing_project_compat.py -q 2>&1"
+  run_test_verbose "folder index and separation tests pass" bash -c \
+    "cd '$SHIELD_ROOT/scripts' && uv run --with pytest pytest test_check_render_separation.py test_shield_index.py test_existing_project_compat.py -q 2>&1"
 else
   echo "  ⚠ uv not installed, skipping folder index tests"
 fi
 echo ""
 
-# --- 19. Viewer Server ---
-echo "19. Viewer Server"
+# --- 18. Viewer Server ---
+echo "18. Viewer Server"
 if command -v uv &>/dev/null; then
   run_test_verbose "viewer server tests pass" bash -c \
     "cd '$SHIELD_ROOT/viewer/server' && uv run --no-project --python '>=3.11' --with pytest pytest -q 2>&1"
@@ -443,8 +433,8 @@ else
 fi
 echo ""
 
-# --- 20. Eval Runner ---
-echo "20. Eval Runner"
+# --- 19. Eval Runner ---
+echo "19. Eval Runner"
 run_test_verbose "a folder run skips README and RED-GREEN notes" \
   bash "$SHIELD_ROOT/tests/test-run-eval-skips-notes.sh"
 echo ""

@@ -15,10 +15,10 @@ outputs: []
    same docs in a local viewer that updates as files change.
 2. Tell the user which files left by `/shield render` are safe to delete:
    - **HTML pages that contain `data-shield-root=`.** Shield generated these.
-     They are in the `outputs/` folders, plus `index.html` at the top of the
+     They are in the `outputs/` folders, plus `index.html` at the top of the <!-- render-check: allow -->
      docs folder.
-   - **These files at the top of the docs folder:** `manifest.js`, `shield.css`,
-     `shield-nav.js` and `shield-dashboard.js`.
+   - **These files at the top of the docs folder:** `manifest.js`, `shield.css`, <!-- render-check: allow -->
+     `shield-nav.js` and `shield-dashboard.js`. <!-- render-check: allow -->
 
    Warn them to keep any HTML file without `data-shield-root=`, also in
    `outputs/`. It may be an original document, and the only copy.

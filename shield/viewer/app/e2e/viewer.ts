@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base } from "@playwright/test";
 
-export const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
+const REPO = fileURLToPath(new URL("../../../../", import.meta.url));
 const SERVE = path.join(REPO, "shield/viewer/server/serve.py");
 export const EXAMPLE = path.join(REPO, "shield/examples/python-api/docs/shield");
 
@@ -37,7 +37,7 @@ function address(server: ChildProcess): Promise<string> {
 }
 
 /** Starts serve.py on the project. Returns its address and how to stop it. */
-export async function start(project: string) {
+async function start(project: string) {
   const server = spawn(
     "uv", ["run", "--no-project", "--python", ">=3.11", SERVE, "docs/shield",
       "--port", String(await freePort())],

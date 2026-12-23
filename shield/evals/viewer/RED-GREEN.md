@@ -102,6 +102,10 @@ Run on 2026-12-23 on commit `40f1b36`, before the old renderer was deleted. The 
 renderer built the old site from a copy of this repository, and its HTML was read. Then
 each document was opened in the viewer, in Chrome.
 
+The old renderer and the two files of this comparison, `compare_old_site.py` and
+`e2e/compare.spec.ts`, were deleted afterwards. Commit `b0db0f7` is the last that has
+them. The command below works only there.
+
 ```bash
 cd shield/viewer/app
 COMPARE_OLD_SITE=1 npx playwright test compare   # about 1.5 minutes

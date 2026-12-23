@@ -33,23 +33,15 @@ repos:
         # and RED-GREEN*.md paper-trail notes that live alongside eval suites.
         exclude: '^shield/evals/(README\.md|inputs/|[^/]+/fixtures/|[^/]+/RED-GREEN[^/]*\.md$)'
 
-      # ── 4. render-markdown pytest (only when relevant files change) ───────
-      - id: render-markdown-tests
-        name: render-markdown pytest
-        entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest --with "markdown-it-py>=3,<4" --with "mdit-py-plugins>=0.4,<1" pytest test_render_markdown_toc.py test_render_markdown_root.py test_shared_shell_render.py test_write_shield_assets.py test_shield_index.py test_site_pages.py test_rerender_all.py test_render_output.py test_migrate_outputs.py test_existing_project_compat.py'
+      # ── 4. folder index and older projects ────────────────────────────────
+      - id: shield-index-tests
+        name: shield folder index pytest
+        entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest pytest -q test_shield_index.py test_migrate_outputs.py test_existing_project_compat.py'
         language: system
-        files: '^shield/(scripts/(render-markdown\.py|render-output\.sh|write_shield_assets\.py|shield_index\.py|site_pages\.py|rerender_all\.py|migrate_outputs\.py|test_.*\.py)|templates/.*)$'
+        files: '^shield/(scripts/(test_)?(shield_index|migrate_outputs|existing_project_compat)\.py|scripts/backlog_store\.py|viewer/server/(catalog|project)\.py|examples/python-api/docs/.*)$'
         pass_filenames: false
 
-      # ── 4b. site JS unit tests (Node's built-in runner, zero deps) ──
-      - id: shield-nav-js-tests
-        name: shield template node:test
-        entry: bash -c 'node --test shield/templates/shield-nav.test.js shield/templates/shield-dashboard.test.js'
-        language: system
-        files: '^shield/templates/shield-(nav|dashboard)(\.test)?\.js$'
-        pass_filenames: false
-
-      # ── 4c. TRD/plan validators + §10 renderer (HLD authoring gates) ──────
+      # ── 4b. TRD/plan validators + §10 renderer (HLD authoring gates) ──────
       - id: trd-plan-validator-tests
         name: TRD/plan validators + renderer pytest
         entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest --with pyyaml --with jsonschema pytest test_validate_trd_hld.py test_validate_trd_drift.py test_render_trd_section.py test_validate_plan_milestone_diagram.py -q'
@@ -84,7 +76,7 @@ repos:
         pass_filenames: false
 
       # ── 6b. render separation ────────────────────────────────────────────
-      # Skills write Markdown and JSON; only /shield render builds HTML.
+      # Skills write Markdown and JSON; nothing in Shield builds HTML.
       - id: shield-render-separation
         name: shield render separation check
         entry: bash -c 'python3 shield/scripts/check_render_separation.py --root . && cd shield/scripts && uv run --quiet --with pytest pytest -q test_check_render_separation.py'
@@ -118,7 +110,7 @@ repos:
         name: shield mermaid validate
         entry: python3 shield/scripts/validate_mermaid.py
         language: system
-        files: '^(docs/.*|shield/(skills|templates|agents)/.*)\.md$'
+        files: '^(docs/.*|shield/(skills|agents)/.*)\.md$'
 
       # ── 9b. mermaid autofix ──────────────────────────────────────────────
       # Repairs the deterministic trap classes (semicolons, reserved-word
@@ -128,14 +120,14 @@ repos:
         name: shield mermaid autofix
         entry: python3 shield/scripts/validate_mermaid.py --fix
         language: system
-        files: '^(docs/.*|shield/(skills|templates|agents)/.*)\.md$'
+        files: '^(docs/.*|shield/(skills|agents)/.*)\.md$'
 
       # ── 10. mermaid validator tests ──────────────────────────────────────
       - id: shield-mermaid-tests
         name: shield validate-mermaid pytest
         entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest pytest test_validate_mermaid.py test_mermaid_authoring_wiring.py'
         language: system
-        files: '^(shield/scripts/(validate_mermaid|test_validate_mermaid|test_mermaid_authoring_wiring)\.py|shield/skills/general/(mermaid-authoring\.md|lld-docs/SKILL\.md|prd-docs/SKILL\.md|plan-docs/SKILL\.md)|shield/agents/architect\.md|shield/templates/shell\.html)$'
+        files: '^(shield/scripts/(validate_mermaid|test_validate_mermaid|test_mermaid_authoring_wiring)\.py|shield/skills/general/(mermaid-authoring\.md|lld-docs/SKILL\.md|prd-docs/SKILL\.md|plan-docs/SKILL\.md)|shield/agents/architect\.md|shield/viewer/app/package-lock\.json)$'
         pass_filenames: false
 
       # ── 11. viewer server tests ──────────────────────────────────────────

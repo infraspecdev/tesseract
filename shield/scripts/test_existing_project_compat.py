@@ -9,43 +9,54 @@ import hashlib
 import json
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "shield/viewer/server"))
+
+import catalog  # noqa: E402
+from project import Project  # noqa: E402
+
 EXAMPLE = ROOT / "shield/examples/python-api/docs/shield"
 FEATURE = "input-validation-and-auth-20260320"
-GENERATED = {"index.html", "manifest.js", "shield.css", "shield-nav.js", "shield-dashboard.js"}
 
 
-def source_hashes(out: Path) -> dict[str, str]:
-    """Every file the project owns: not generated assets, not outputs/."""
-    return {
-        p.relative_to(out).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
-        for p in out.rglob("*")
-        if p.is_file() and p.relative_to(out).as_posix() not in GENERATED
-        and "outputs" not in p.relative_to(out).parts
-    }
+def file_hashes(out: Path) -> dict[str, str]:
+    return {p.relative_to(out).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in out.rglob("*") if p.is_file()}
 
 
-def test_old_project_works_and_sources_are_untouched(tmp_path):
-    out = tmp_path / "docs" / "shield"
+def test_example_holds_nothing_the_old_renderer_built():
+    """What it built is not a source, and nothing can rebuild it."""
+    assert sorted(p.name for p in EXAMPLE.iterdir()) == [FEATURE, "manifest.json"]
+
+
+def test_old_project_works_and_its_files_are_untouched(tmp_path):
+    root = tmp_path.resolve()
+    out = root / "docs" / "shield"
     shutil.copytree(EXAMPLE, out)
-    backlog = tmp_path / "backlog.json"
+    backlog = root / "backlog.json"
     backlog.write_text(json.dumps({"schema_version": 1, "entries": [{
         "id": "5d777c54-e22b-4949-ab83-778d8eb28388", "order": 1, "kind": "task", "source": "user",
         "feature": FEATURE, "epic": "Auth", "text": "x"}]}))
-    before = source_hashes(out)
-    assert "manifest.json" in before
+    before = file_hashes(out)
 
-    subprocess.run([str(ROOT / "shield/scripts/render-output.sh"), str(out)], check=True, capture_output=True)
+    index = catalog.build(Project(root=root, docs_dir=out))
     view = subprocess.run(
         ["uv", "run", "--quiet", "--with", "jsonschema", str(ROOT / "shield/scripts/backlog_store.py"),
          "view", "--path", str(backlog), "--output-dir", str(out)],
         check=True, capture_output=True, text=True)
 
-    assert source_hashes(out) == before
+    folder = f"docs/shield/{FEATURE}"
+    [feature] = index["features"]
+    assert feature["id"] == FEATURE
+    assert [(d["kind"], d["path"]) for d in feature["documents"]] == [
+        ("plan", f"{folder}/plan/1-input-validation-and-auth/plan.html")]
+    assert {kind: [run["summary"]["path"] for run in runs] for kind, runs in feature["reviews"].items()} == {
+        "prd": [],
+        "plan": [f"{folder}/plan-review/1-input-validation-and-auth/summary.md"],
+        "code": [f"{folder}/code-review/1-master/summary.md"],
+    }
     assert "research –  prd –  plan –" in view.stdout  # found, unlike "not started"
-    site = json.loads((out / "manifest.js").read_text().removeprefix("window.SHIELD_MANIFEST = ").rstrip().rstrip(";"))
-    assert {"label": "Plan", "tag": "plan",
-            "href": f"{FEATURE}/plan/1-input-validation-and-auth/plan.html"} in site["features"][0]["pages"]
-    assert (out / FEATURE / "outputs/reviews/code/1-master/summary.html").is_file()
+    assert file_hashes(out) == before

@@ -3,8 +3,7 @@
 silently ship today.
 
 Shield embeds Mermaid diagrams in generated docs (LLDs, TRDs, PRDs) and the
-renderer emits them verbatim as `<pre class="mermaid">` for client-side
-mermaid.js — so an invalid diagram fails *only* in the browser at view time.
+viewer (`/shield serve`) draws them in the browser with mermaid.js — so an invalid diagram fails *only* in the browser at view time.
 Nothing in the author → write → eval → render path ever parses the diagram.
 This check closes that gap offline and without Node.
 
@@ -175,7 +174,7 @@ def _check_sequence_block(start_line: int, body: list[str]) -> list[tuple[int, s
 
 
 _MJS_PATH = Path(__file__).with_name("validate_mermaid.mjs")
-_NODE_MERMAID_PKG = "mermaid@10"  # must match shell.html CDN major
+_NODE_MERMAID_PKG = "mermaid@10"  # same major as mermaid in shield/viewer/app
 
 
 def _node_available() -> bool:

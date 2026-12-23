@@ -1,7 +1,8 @@
 import { expect, it } from "vitest";
 import { headingAnchors } from "./anchors";
-/* The answers of the old renderer, shield/scripts/render-markdown.py. To make them
-again, run this in the project root, at a commit that still has that script, such as 17a5580:
+/* The answers of the old renderer, shield/scripts/render-markdown.py, which is deleted.
+Commit b0db0f7 is the last that has it. To make them again, run this there, in the
+project root:
 
 uv run --no-project --with "markdown-it-py>=3,<4" --with "mdit-py-plugins>=0.4,<1" python - <<'EOF' > shield/viewer/app/src/markdown/__fixtures__/old-anchors.json
 import json, runpy

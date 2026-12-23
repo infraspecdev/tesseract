@@ -59,8 +59,8 @@ def _dated_key(run: Path) -> tuple[str, int]:
 
 def _is_migrated_html(page: Path) -> bool:
     """True for HTML an older project kept in outputs/, false for a page
-    /shield render built. Rendered pages can be left over from another branch,
-    so they never count as documents. The shared shell marks every page it builds."""
+    Shield built. Up to 2.33.0, /shield render built pages there from the Markdown,
+    and marked each one. Projects can still have them. They are not documents."""
     return page.is_file() and "data-shield-root=" not in page.read_text(encoding="utf-8", errors="ignore")
 
 

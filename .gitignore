@@ -42,10 +42,9 @@ shield/tests/output/
 # structure-cutover.md). Only the hidden Q&A scratch transcript is disposable.
 **/docs/shield/*/.session-transcript.md
 
-# Shield HTML is a BUILD ARTIFACT, not a source. Markdown + JSON sidecars are
-# the committed source of truth. Regenerate the site locally with /shield
-# render (scripts/render-output.sh). See docs/superpowers/specs/
-# 2026-06-08-shield-single-canonical-output-design.md
+# HTML that Shield 2.33.0 and earlier built from the Markdown and JSON. Shield
+# builds none now, but old checkouts still have it. An outputs/ folder can also
+# hold original HTML documents, so do not delete it whole.
 **/docs/shield/*/outputs/
 **/docs/shield/index.html
 **/docs/shield/manifest.js

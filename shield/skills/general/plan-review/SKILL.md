@@ -79,7 +79,7 @@ folder self-contained for audit (reviews never overwrite prior runs). Mirrors `/
 The skill reads plan data from (in priority order):
 1. **Named plan sidecar** (`{plan_json}` = `{output_dir}/{feature}/plan.json`) — if name provided or only one feature exists. If multiple features exist and no name given, list them and ask.
 2. **Plan markdown sources** at feature root — the canonical TRD `{plan_trd_md}` = `{output_dir}/{feature}/trd.md` (preferred) AND `{plan_md}` = `{output_dir}/{feature}/plan.md`. Legacy `plan-architecture.md` is also accepted when present (back-compat with pre-2.20 plans).
-3. **HTML-only plan from an older project** — `{output_dir}/{feature}/plan/{N}-{slug}/plan.html`, `{plan_html}`, `{plan_trd_html}` or `{plan_arch_html}`. Read it only when no sidecar or Markdown exists, and parse it for story content. <!-- render-check: allow -->
+3. **HTML-only plan from an older project** — `{output_dir}/{feature}/plan/{N}-{slug}/plan.html`, or `{output_dir}/{feature}/outputs/{plan,trd,plan-architecture}.html`. Read it only when no sidecar or Markdown exists, and parse it for story content. <!-- render-check: allow -->
 4. **User-provided path** — explicit path argument.
 
 **Always start by checking for the plan sidecar at `{output_dir}/*/plan.json` and the canonical markdown sources at `{output_dir}/{feature}/plan.md`.** If no plans exist, ask the user for the plan location or check the project root.

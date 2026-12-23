@@ -54,10 +54,14 @@ def test_allows_unrelated_lines(tmp_path, line):
     assert find_violations(tmp_path) == []
 
 
-def test_render_and_migrate_commands_are_exempt(tmp_path):
-    write(tmp_path, "commands/render.md", "render-output.sh")
-    write(tmp_path, "commands/migrate.md", "`{plan_html}`")
+def test_migrate_may_name_html_files(tmp_path):
+    write(tmp_path, "commands/migrate.md", "copy it to `plan.html`")
     assert find_violations(tmp_path) == []
+
+
+def test_render_command_is_checked_too(tmp_path):
+    write(tmp_path, "commands/render.md", "write `prd.html`")
+    assert find_violations(tmp_path) == [("shield/commands/render.md", 1, "prd.html")]
 
 
 @pytest.mark.parametrize("rel", ["commands/plan.md", "agents/a.md", "hooks/scripts/session-start.sh",

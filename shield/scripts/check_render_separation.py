@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Fail if a skill, command, agent or hook renders HTML or maintains an index.
 
-Skills write Markdown and JSON. Only /shield render builds HTML, and features
-are found by scanning the folders (shield_index.py). A line that must mention
+Skills write Markdown and JSON. Shield builds no HTML: /shield serve shows the
+files as they are. Features are found by scanning the folders (shield_index.py). A line that must mention
 HTML paths, such as reading an older project's HTML plan, can opt out with
 `render-check: allow`. Gitignore patterns (`**/...`) are always fine.
 
@@ -16,7 +16,7 @@ import sys
 from pathlib import Path
 
 SCANNED = ("commands", "skills", "agents", "hooks")
-EXEMPT = {"shield/commands/render.md", "shield/commands/migrate.md"}
+EXEMPT = {"shield/commands/migrate.md"}  # copies an older project's HTML plans
 ALLOW = "render-check: allow"
 GITIGNORE_PATTERN = re.compile(r"\s*\*\*/\S+\s*")
 PATTERN = re.compile(
@@ -44,14 +44,14 @@ def find_violations(root: Path) -> list[tuple[str, int, str]]:
 
 
 def main() -> int:
-    ap = argparse.ArgumentParser(description="Check that only /shield render builds HTML.")
+    ap = argparse.ArgumentParser(description="Check that no skill, command, agent or hook renders HTML.")
     ap.add_argument("--root", type=Path, default=Path("."))
     violations = find_violations(ap.parse_args().root)
     for path, number, text in violations:
         print(f"{path}:{number}: {text}", file=sys.stderr)
     if violations:
         print(f"{len(violations)} line(s) render HTML or maintain an index. "
-              "Only /shield render may do that.", file=sys.stderr)
+              "Write Markdown or JSON; /shield serve shows it.", file=sys.stderr)
         return 1
     print("Render separation clean")
     return 0
