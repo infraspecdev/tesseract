@@ -34,6 +34,12 @@ changes="$(
     echo "  the folder is missing"
   fi
 )"
+# Users get only what is in git. A hook's GIT_DIR would hide which folder is meant.
+if [ -d "$dist" ]; then
+  not_added="$(env -u GIT_DIR -u GIT_WORK_TREE git -C "$dist" ls-files --others 2>/dev/null | sed 's/^/  not added to git: /' || true)"
+  [ -z "$not_added" ] || changes="${changes:+$changes
+}$not_added"
+fi
 
 if [ -n "$changes" ]; then
   echo "shield/viewer/dist is out of date. Run npm run build in shield/viewer/app." >&2
