@@ -443,6 +443,12 @@ else
 fi
 echo ""
 
+# --- 20. Eval Runner ---
+echo "20. Eval Runner"
+run_test_verbose "a folder run skips README and RED-GREEN notes" \
+  bash "$SHIELD_ROOT/tests/test-run-eval-skips-notes.sh"
+echo ""
+
 # --- Summary ---
 echo "==========================="
 TOTAL=$((PASS + FAIL))

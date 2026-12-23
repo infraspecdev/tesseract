@@ -251,7 +251,10 @@ EOF
 if [[ -d "$SCRIPT_DIR/$TARGET" ]]; then
   for f in "$SCRIPT_DIR/$TARGET"/*.md; do
     [[ -f "$f" ]] || continue
-    [[ "$(basename "$f")" == "README.md" ]] && continue
+    # Notes that sit beside the evals. They hold no checks, so they would "pass".
+    case "$(basename "$f")" in
+      README.md | RED-GREEN*.md) continue ;;
+    esac
     run_one "$f"
   done
 elif [[ -f "$SCRIPT_DIR/$TARGET.md" ]]; then
