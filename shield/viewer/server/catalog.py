@@ -1,0 +1,231 @@
+"""Build the index the app uses. It is also the list of files the app may open.
+
+The feature layout comes from shield_index.scan(). This module adds what only
+the viewer needs: titles, steps, review runs, story counts and unrecognised
+Markdown files.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import sys
+from collections.abc import Iterator
+from datetime import datetime
+from pathlib import Path
+
+from project import Project
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+
+import shield_index  # noqa: E402
+
+_TITLES = {"research": "Research", "prd": "PRD", "trd": "TRD",
+           "architecture": "Architecture", "plan": "Plan", "plan_json": "Plan"}
+# step -> the document kinds that complete it, preferred first
+_DOCUMENT_STEPS = (("research", ("research",)), ("prd", ("prd",)),
+                   ("trd", ("trd", "architecture")), ("plan", ("plan", "plan_json")))
+_FINISHED = ("done", "completed")
+_DATED_FEATURE = re.compile(r"^(.+)-(\d{8})$")
+_DATED_RUN = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$")
+_NUMBERED_RUN = re.compile(r"^(\d+)-")
+_VERDICT = re.compile(r"Verdict:[ \t*]*([^*\n]+)")
+_VERDICT_LIMIT = 80
+
+
+def _ref(project: Project, path: Path, kind: str) -> dict:
+    if kind == "lld":
+        title = path.stem.removeprefix("lld-")
+    else:
+        title = _TITLES.get(kind) or path.stem.replace("-", " ")
+    return {"path": path.relative_to(project.root).as_posix(), "title": title,
+            "kind": kind, "format": path.suffix[1:]}
+
+
+def _markdown_files(folder: Path) -> Iterator[Path]:
+    """Markdown under folder, skipping hidden entries and rendered output."""
+    for parent, dirs, files in os.walk(folder):
+        dirs[:] = sorted(d for d in dirs if d != "outputs" and not d.startswith("."))
+        for name in sorted(files):
+            path = Path(parent, name)
+            if name.endswith(".md") and not name.startswith(".") and path.is_file():
+                yield path
+
+
+def _read_text(path: Path) -> str:
+    """Empty if unreadable, so one bad file never takes down the index."""
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def _read_json(path: Path) -> object:
+    try:
+        return json.loads(_read_text(path))
+    except (ValueError, RecursionError):
+        return None
+
+
+def _title_and_start(folder_name: str) -> tuple[str, str | None]:
+    title, started = folder_name, None
+    if match := _DATED_FEATURE.match(folder_name):
+        try:
+            started = datetime.strptime(match[2], "%Y%m%d").date().isoformat()
+            title = match[1]
+        except ValueError:
+            pass  # eight digits that are not a date stay in the title
+    title = title.replace("-", " ")
+    return title[:1].upper() + title[1:], started
+
+
+def _verdict(run: Path) -> str | None:
+    comments = _read_json(run / "review-comments.json")
+    if isinstance(comments, dict) and isinstance(comments.get("verdict"), str):
+        composite = comments.get("composite")
+        if isinstance(composite, (int, float)):
+            return f"{comments['verdict']}, {composite}"
+        return comments["verdict"]
+    if match := _VERDICT.search(_read_text(run / "summary.md")):
+        return match[1].strip()[:_VERDICT_LIMIT].rstrip() or None
+    return None
+
+
+def _review_run(project: Project, run: Path) -> dict | None:
+    """One run's files by role, or None if it has nothing to open."""
+    files = list(_markdown_files(run))
+    if not files:
+        return None
+    summary = next((p for p in files if p == run / "summary.md"), None)
+    enhanced = next((p for p in files
+                     if p.parent == run and p.name.startswith("enhanced-")), None)
+    reports = [p for p in files if p.parent == run / "detailed"]
+    other = [p for p in files if p not in (summary, enhanced, *reports)]
+
+    # Numbered runs from older projects carry a sequence number and no date.
+    dated, numbered = _DATED_RUN.match(run.name), _NUMBERED_RUN.match(run.name)
+    number = int(dated[2] or 1) if dated else int(numbered[1]) if numbered else 1
+    return {
+        "id": run.name,
+        "date": dated[1] if dated else None,
+        "run": number,
+        "verdict": _verdict(run),
+        "summary": _ref(project, summary, "review") if summary else None,
+        "enhanced": _ref(project, enhanced, "review") if enhanced else None,
+        "reports": [_ref(project, p, "review") for p in reports],
+        "other": [_ref(project, p, "other") for p in other],
+    }
+
+
+def _stories(plan: Path) -> dict | None:
+    """Story counts, or None if the file does not hold a list of epics."""
+    data = _read_json(plan)
+    epics = data.get("epics") if isinstance(data, dict) else None
+    if not isinstance(epics, list):
+        return None
+    statuses = [
+        story.get("status")
+        for epic in epics if isinstance(epic, dict) and isinstance(epic.get("stories"), list)
+        for story in epic["stories"] if isinstance(story, dict)
+    ]
+    return {
+        "total": len(statuses),
+        "finished": sum(s in _FINISHED for s in statuses),
+        "inReview": statuses.count("in-review"),
+        "inProgress": statuses.count("in-progress"),
+        "blocked": statuses.count("blocked"),
+    }
+
+
+def _steps(documents: list[dict], stories: dict | None, has_code_review: bool) -> list[dict]:
+    by_kind = {d["kind"]: d["path"] for d in documents}
+    steps = []
+    for name, kinds in _DOCUMENT_STEPS:
+        path = next((by_kind[k] for k in kinds if k in by_kind), None)
+        steps.append({"name": name, "state": "done" if path else "none", "path": path})
+
+    counts = stories or {"total": 0, "finished": 0, "inReview": 0, "inProgress": 0}
+    if counts["total"] and counts["finished"] == counts["total"]:
+        build_state = "done"
+    elif counts["finished"] or counts["inReview"] or counts["inProgress"] or has_code_review:
+        build_state = "started"
+    else:
+        build_state = "none"
+    return [*steps, {"name": "build", "state": build_state, "path": None}]
+
+
+def _feature(project: Project, scanned: dict) -> dict:
+    folder = project.docs_dir / scanned["name"]
+    title, started = _title_and_start(folder.name)
+    documents = [_ref(project, project.docs_dir / d["path"], d["kind"])
+                 for d in scanned["documents"]]
+
+    reviews, run_folders = {}, []
+    for review_type in shield_index.REVIEW_TYPES:
+        runs = shield_index.review_runs(folder, review_type)
+        run_folders += runs
+        reviews[review_type] = [
+            review for run in reversed(runs) if (review := _review_run(project, run))]
+
+    listed = {d["path"] for d in documents}
+    other = [
+        ref for path in _markdown_files(folder)
+        if not any(path.is_relative_to(run) for run in run_folders)
+        and not path.is_relative_to(project.lld_dir)
+        and (ref := _ref(project, path, "other"))["path"] not in listed
+    ]
+
+    plan = next((d for d in documents if d["kind"] == "plan_json"), None)
+    stories = _stories(project.root / plan["path"]) if plan else None
+    return {
+        "id": folder.name,
+        "title": title,
+        "started": started,
+        "steps": _steps(documents, stories, bool(reviews["code"])),
+        "documents": documents,
+        "other": other,
+        "reviews": reviews,
+        "stories": stories,
+    }
+
+
+def build(project: Project) -> dict:
+    """The whole index, JSON-ready, read fresh from disk."""
+    scanned = shield_index.scan(project.docs_dir)["features"]
+    features = sorted((_feature(project, f) for f in scanned), key=lambda f: f["id"])
+    # Stable, so ties stay in id order. Undated features sort as "", so last.
+    features.sort(key=lambda f: f["started"] or "", reverse=True)
+
+    feature_folders = [project.docs_dir / f["id"] for f in features]
+    other = [
+        _ref(project, path, "other")
+        for path in _markdown_files(project.docs_dir)
+        if not any(path.is_relative_to(folder) for folder in feature_folders)
+        and not path.is_relative_to(project.lld_dir)
+    ]
+    return {
+        "docsDir": project.docs_dir.relative_to(project.root).as_posix(),
+        "features": features,
+        "designDocs": [_ref(project, p, "lld") for p in _markdown_files(project.lld_dir)],
+        "other": other,
+    }
+
+
+def document_paths(index: dict) -> dict[str, dict]:
+    """Every DocRef in the index, keyed by path. This is the allow-list."""
+    found: dict[str, dict] = {}
+
+    def visit(node: object) -> None:
+        if isinstance(node, dict):
+            # Steps have a path too, but no kind: they point at a DocRef.
+            if "path" in node and "kind" in node:
+                found[node["path"]] = node
+            else:
+                for value in node.values():
+                    visit(value)
+        elif isinstance(node, list):
+            for value in node:
+                visit(value)
+
+    visit(index)
+    return found

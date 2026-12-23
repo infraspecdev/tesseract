@@ -1,0 +1,315 @@
+"""The index the app reads, which is also the list of files it may open."""
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+
+import catalog
+from project import Project
+
+EXAMPLE_DOCS = Path(__file__).resolve().parents[2] / "examples/python-api/docs"
+
+
+@pytest.fixture
+def project(tmp_path):
+    root = tmp_path.resolve()
+    return Project(root=root, docs_dir=root / "docs/shield")
+
+
+def _write(project, path, text="# Doc\n"):
+    """path is relative to the project root."""
+    target = project.root / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text, encoding="utf-8")
+
+
+def _plan(*statuses):
+    return json.dumps({"epics": [{"stories": [{"status": s} for s in statuses]}]})
+
+
+def _only_feature(project):
+    [feature] = catalog.build(project)["features"]
+    return feature
+
+
+def _states(feature):
+    return {s["name"]: s["state"] for s in feature["steps"]}
+
+
+def _paths(refs):
+    return [r["path"] for r in refs]
+
+
+def test_feature_title_and_start_date(project):
+    _write(project, "docs/shield/backlog-20260527/prd.md")
+    _write(project, "docs/shield/user-auth/prd.md")
+
+    features = {f["id"]: (f["title"], f["started"]) for f in catalog.build(project)["features"]}
+
+    assert features == {
+        "backlog-20260527": ("Backlog", "2026-05-27"),
+        "user-auth": ("User auth", None),
+    }
+
+
+def test_features_sort_newest_first_undated_last(project):
+    for name in ["auth", "old-20260101", "b-new-20260601", "a-new-20260601"]:
+        _write(project, f"docs/shield/{name}/prd.md")
+
+    ids = [f["id"] for f in catalog.build(project)["features"]]
+
+    assert ids == ["a-new-20260601", "b-new-20260601", "old-20260101", "auth"]
+
+
+def test_steps_for_partial_feature(project):
+    _write(project, "docs/shield/f/prd.md")
+    _write(project, "docs/shield/f/plan.json", _plan("ready"))
+
+    steps = _only_feature(project)["steps"]
+
+    assert [(s["name"], s["state"], s["path"]) for s in steps] == [
+        ("research", "none", None),
+        ("prd", "done", "docs/shield/f/prd.md"),
+        ("trd", "none", None),
+        ("plan", "done", "docs/shield/f/plan.json"),
+        ("build", "none", None),
+    ]
+
+
+def test_documents_have_titles_kinds_and_formats(project):
+    for name in ["research.md", "prd.md", "trd.md", "plan.md", "lld-backlog-store.md"]:
+        _write(project, f"docs/shield/f/{name}")
+    _write(project, "docs/shield/f/plan.json", _plan())
+
+    documents = _only_feature(project)["documents"]
+
+    assert [(d["kind"], d["title"], d["format"]) for d in documents] == [
+        ("research", "Research", "md"),
+        ("prd", "PRD", "md"),
+        ("trd", "TRD", "md"),
+        ("plan", "Plan", "md"),
+        ("plan_json", "Plan", "json"),
+        ("lld", "backlog-store", "md"),
+    ]
+
+
+def test_architecture_counts_as_trd_only_without_trd(project):
+    _write(project, "docs/shield/f/plan-architecture.md")
+    trd = _only_feature(project)["steps"][2]
+    assert (trd["state"], trd["path"]) == ("done", "docs/shield/f/plan-architecture.md")
+
+    _write(project, "docs/shield/f/trd.md")
+    trd = _only_feature(project)["steps"][2]
+    assert trd["path"] == "docs/shield/f/trd.md"
+
+
+@pytest.mark.parametrize("statuses,review,state", [
+    (["done", "completed"], False, "done"), (["done", "ready"], False, "started"),
+    (["in-review"], False, "started"), (["in-progress"], False, "started"),
+    (["blocked", "ready"], False, "none"), ([], True, "started"), ([], False, "none")])
+def test_build_state(project, statuses, review, state):
+    _write(project, "docs/shield/f/plan.json", _plan(*statuses))
+    if review:
+        _write(project, "docs/shield/f/reviews/code/2026-05-27/summary.md")
+
+    assert _states(_only_feature(project))["build"] == state
+
+
+def test_story_counts(project):
+    _write(project, "docs/shield/f/plan.json",
+           _plan("done", "completed", "in-review", "in-progress", "ready"))
+
+    assert _only_feature(project)["stories"] == {
+        "total": 5, "finished": 2, "inReview": 1, "inProgress": 1, "blocked": 0}
+
+
+@pytest.mark.parametrize("text", [
+    "{", "[]", "{}", '{"epics": null}', '{"epics": [{"stories": [3]}]}',
+    '{"epics": [3, {"stories": null}]}', "[" * 100_000])
+def test_bad_plan_json_does_not_break_index(project, text):
+    _write(project, "docs/shield/f/plan.json", text)
+
+    stories = _only_feature(project)["stories"]
+
+    assert stories is None or stories["total"] == 0
+
+
+def test_status_of_the_wrong_type_still_counts_the_story(project):
+    _write(project, "docs/shield/f/plan.json", _plan(["done"], None))
+
+    stories = _only_feature(project)["stories"]
+
+    assert (stories["total"], stories["finished"]) == (2, 0)
+
+
+def _review(project, run="2026-05-27", kind="prd"):
+    return f"docs/shield/f/reviews/{kind}/{run}"
+
+
+@pytest.mark.parametrize("line,verdict", [
+    ("## Verdict: **Ready — composite 3.49 (B+)** x", "Ready — composite 3.49 (B+)"),
+    ("> **Verdict: Ready, pending one P0 doc-fix.** The", "Ready, pending one P0 doc-fix."),
+    ("**Verdict:** Ready", "Ready"),
+    ("Verdict: " + "a" * 100, "a" * 80),
+    ("## Verdict\n\nText", None),
+    ("Verdict:\nNext line", None),
+    ("no verdict here", None)])
+def test_verdict_from_summary(project, line, verdict):
+    _write(project, f"{_review(project)}/summary.md", f"# Review\n\n{line}\n")
+
+    assert _only_feature(project)["reviews"]["prd"][0]["verdict"] == verdict
+
+
+@pytest.mark.parametrize("comments,verdict", [
+    ('{"verdict": "Needs Work", "composite": 2.69}', "Needs Work, 2.69"),
+    ('{"verdict": "Ready"}', "Ready"),
+    ('{"composite": 2.69}', "From summary"),
+    ("{", "From summary"),
+    ("[]", "From summary")])
+def test_verdict_prefers_review_comments_json(project, comments, verdict):
+    _write(project, f"{_review(project)}/summary.md", "Verdict: From summary\n")
+    _write(project, f"{_review(project)}/review-comments.json", comments)
+
+    assert _only_feature(project)["reviews"]["prd"][0]["verdict"] == verdict
+
+
+def test_reviews_newest_first_with_same_day_runs(project):
+    for run in ["2026-05-27", "2026-05-27_2", "2026-05-20"]:
+        _write(project, f"{_review(project, run)}/summary.md")
+
+    runs = _only_feature(project)["reviews"]["prd"]
+
+    assert [(r["id"], r["date"], r["run"]) for r in runs] == [
+        ("2026-05-27_2", "2026-05-27", 2),
+        ("2026-05-27", "2026-05-27", 1),
+        ("2026-05-20", "2026-05-20", 1),
+    ]
+
+
+def test_review_run_files_are_sorted_into_roles(project):
+    run = _review(project)
+    for name in ["summary.md", "enhanced-prd.md", "source-prd.md",
+                 "detailed/dx-engineer.md", "detailed/agile-coach.md", ".scratch.md"]:
+        _write(project, f"{run}/{name}")
+
+    feature = _only_feature(project)
+    [review] = feature["reviews"]["prd"]
+
+    assert review["summary"]["path"] == f"{run}/summary.md"
+    assert review["enhanced"]["path"] == f"{run}/enhanced-prd.md"
+    assert review["enhanced"]["title"] == "enhanced prd"
+    assert _paths(review["reports"]) == [
+        f"{run}/detailed/agile-coach.md", f"{run}/detailed/dx-engineer.md"]
+    assert _paths(review["other"]) == [f"{run}/source-prd.md"]
+    assert feature["other"] == []
+    assert feature["reviews"]["plan"] == feature["reviews"]["code"] == []
+
+
+def test_review_run_without_summary_is_listed(project):
+    _write(project, f"{_review(project)}/detailed/sre.md")
+
+    [review] = _only_feature(project)["reviews"]["prd"]
+
+    assert (review["summary"], review["enhanced"], review["verdict"]) == (None, None, None)
+    assert len(review["reports"]) == 1
+
+
+def test_unknown_markdown_is_other(project):
+    _write(project, "docs/shield/f/prd.md")
+    _write(project, "docs/shield/f/handoff.md")
+    _write(project, "docs/shield/f/.framing-brief.md")
+    _write(project, "docs/shield/f/outputs/stray.md")
+    _write(project, "docs/shield/f/.hidden/note.md")
+    _write(project, "docs/shield/note.md")
+
+    index = catalog.build(project)
+
+    assert _paths(index["features"][0]["other"]) == ["docs/shield/f/handoff.md"]
+    assert index["features"][0]["other"][0]["title"] == "handoff"
+    assert _paths(index["other"]) == ["docs/shield/note.md"]
+    assert not any("framing" in p or "stray" in p or "hidden" in p
+                   for p in catalog.document_paths(index))
+
+
+def test_folder_with_only_unknown_markdown_is_listed_in_root_other(project):
+    _write(project, "docs/shield/notes/meeting.md")
+
+    index = catalog.build(project)
+
+    assert index["features"] == []
+    assert _paths(index["other"]) == ["docs/shield/notes/meeting.md"]
+
+
+def test_design_docs_come_from_project_root(project):
+    moved = Project(root=project.root, docs_dir=project.root / "elsewhere")
+    _write(moved, "docs/lld/backlog-store.md")
+
+    index = catalog.build(moved)
+
+    assert index["docsDir"] == "elsewhere"
+    assert index["designDocs"] == [{
+        "path": "docs/lld/backlog-store.md", "title": "backlog-store",
+        "kind": "lld", "format": "md"}]
+
+
+def test_design_docs_are_not_listed_twice_when_docs_folder_holds_them(project):
+    wide = Project(root=project.root, docs_dir=project.root / "docs")
+    _write(wide, "docs/lld/store.md")
+
+    index = catalog.build(wide)
+
+    assert _paths(index["designDocs"]) == ["docs/lld/store.md"]
+    assert index["other"] == []
+
+
+def test_missing_docs_folder_gives_an_empty_index(project):
+    assert catalog.build(project) == {
+        "docsDir": "docs/shield", "features": [], "designDocs": [], "other": []}
+
+
+def test_numbered_folders_and_html_only_plan(project):
+    shutil.copytree(EXAMPLE_DOCS, project.root / "docs")
+
+    feature = _only_feature(project)
+
+    plan = feature["steps"][3]
+    assert plan["state"] == "done"
+    assert plan["path"].endswith("plan/1-input-validation-and-auth/plan.html")
+    [run] = feature["reviews"]["code"]
+    assert (run["id"], run["run"], run["date"]) == ("1-master", 1, None)
+    assert run["summary"]["path"].endswith("code-review/1-master/summary.md")
+    assert len(run["reports"]) == 2
+
+
+def test_document_paths_covers_every_docref(project):
+    expected = {
+        "docs/shield/f/prd.md",
+        "docs/shield/f/handoff.md",
+        "docs/shield/f/reviews/prd/2026-05-27/summary.md",
+        "docs/shield/f/reviews/prd/2026-05-27/enhanced-prd.md",
+        "docs/shield/f/reviews/prd/2026-05-27/detailed/sre.md",
+        "docs/shield/f/reviews/prd/2026-05-27/source-prd.md",
+        "docs/shield/note.md",
+        "docs/lld/store.md",
+    }
+    for path in expected:
+        _write(project, path)
+
+    paths = catalog.document_paths(catalog.build(project))
+
+    assert set(paths) == expected
+    assert all(ref["path"] == path for path, ref in paths.items())
+
+
+def test_scan_output_is_unchanged(project):
+    shutil.copytree(EXAMPLE_DOCS, project.root / "docs")
+
+    def snapshot():
+        return {p: (p.stat().st_mtime_ns, p.stat().st_size) for p in project.root.rglob("*")}
+
+    before_files, before_scan = snapshot(), catalog.shield_index.scan(project.docs_dir)
+    catalog.build(project)
+
+    assert catalog.shield_index.scan(project.docs_dir) == before_scan
+    assert snapshot() == before_files
