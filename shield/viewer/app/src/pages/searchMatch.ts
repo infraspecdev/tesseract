@@ -9,6 +9,8 @@ export interface Part {
 const LONGEST = 200;
 /** How much of a cut line comes before that match. */
 const BEFORE = 60;
+/** How far a cut moves to fall between two words. */
+const REACH = 20;
 
 /** As Python's casefold, which the server matches with: "ß" and "ss" are the same,
  * and a dotless i is not an i. */
@@ -33,11 +35,12 @@ function matches(text: string, query: string): [number, number][] {
   }
 
   const found: [number, number][] = [];
-  for (let i = folded.indexOf(needle); i >= 0; i = folded.indexOf(needle, i + needle.length)) {
+  // From the next position on, so that matches which overlap are found too.
+  for (let i = folded.indexOf(needle); i >= 0; i = folded.indexOf(needle, i + 1)) {
     const start = starts[i], end = ends[i + needle.length - 1];
     const last = found.at(-1);
-    // Two matches can touch, or share a character such as "ß".
-    if (last && start <= last[1]) last[1] = end;
+    // Matches can touch or overlap.
+    if (last && start <= last[1]) last[1] = Math.max(last[1], end);
     else found.push([start, end]);
   }
   return found;
@@ -46,6 +49,26 @@ function matches(text: string, query: string): [number, number][] {
 /** The second half of a character that takes two places. */
 const isSecondHalf = (text: string, at: number) => /^[\uDC00-\uDFFF]/.test(text.charAt(at));
 
+const isSpace = (text: string, at: number) => /\s/.test(text.charAt(at));
+
+/** Where the shown part starts: at a word near from, but not after latest. */
+function cutStart(text: string, from: number, latest: number): number {
+  if (from === 0) return 0;
+  const startsWord = (at: number) => isSpace(text, at - 1) && !isSpace(text, at);
+  for (let at = from; at <= Math.min(from + REACH, latest); at++) if (startsWord(at)) return at;
+  for (let at = from - 1; at >= Math.max(from - REACH, 0); at--) if (startsWord(at)) return at;
+  return isSecondHalf(text, from) ? from - 1 : from;
+}
+
+/** Where it ends: after a word near to, but not before earliest. */
+function cutEnd(text: string, to: number, earliest: number): number {
+  if (to === text.length) return to;
+  const endsWord = (at: number) => isSpace(text, at) && !isSpace(text, at - 1);
+  for (let at = to; at >= Math.max(to - REACH, earliest); at--) if (endsWord(at)) return at;
+  for (let at = to + 1; at <= Math.min(to + REACH, text.length); at++) if (endsWord(at)) return at;
+  return isSecondHalf(text, to) ? to + 1 : to;
+}
+
 /** The line in parts, with the matches of query marked. A very long line is cut,
  * so that its first match is in view. */
 export function excerpt(text: string, query: string): Part[] {
@@ -53,10 +76,10 @@ export function excerpt(text: string, query: string): Part[] {
   let from = 0, to = text.length;
   if (text.length > LONGEST) {
     const [start, end] = found[0] ?? [0, 0];
-    from = Math.max(0, start - BEFORE);
-    to = Math.min(text.length, Math.max(from + LONGEST, end));
-    if (isSecondHalf(text, from)) from--;
-    if (isSecondHalf(text, to)) to++;
+    // Near the end of the line, more of what comes before fits.
+    const wanted = Math.max(0, Math.min(start - BEFORE, text.length - LONGEST));
+    from = cutStart(text, wanted, start);
+    to = cutEnd(text, Math.min(text.length, Math.max(wanted + LONGEST, end)), end);
   }
 
   const parts: Part[] = [];

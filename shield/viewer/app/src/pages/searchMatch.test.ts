@@ -22,6 +22,10 @@ it.each([
   // As Python's casefold: a dotless i is not an i.
   ["kapı", "pi", []],
   ["aaaa", "aa", ["aaaa"]],
+  // Matches that overlap are marked whole.
+  ["ababa", "aba", ["ababa"]],
+  ["aaa", "aa", ["aaa"]],
+  ["ababxaba", "aba", ["aba", "aba"]],
 ])("matches as the server does in %s for %s", (text, query, expected) => {
   expect(marked(text, query)).toEqual(expected);
   expect(whole(text, query)).toBe(text);
@@ -42,6 +46,34 @@ it("never cuts a character in half, and keeps a long match whole", () => {
   expect(whole(`${emoji}x needle ${emoji}`, "needle").isWellFormed()).toBe(true);
   const long = "n".repeat(400);
   expect(marked(`start ${long} end`, long)).toEqual([long]);
+});
+
+const WORDS = ["revert", "it", "as", "a", "single", "commit", "churn", "so", "references"];
+const sentence = (count: number) =>
+  Array.from({ length: count }, (_, i) => WORDS[(i * 7) % WORDS.length]).join(" ");
+
+it.each([0, 1, 2, 3, 4, 5, 6])("starts and ends a cut line between words (%i)", (shift) => {
+  const text = `${"x".repeat(shift)} ${sentence(80)} needle ${sentence(80)}`;
+  const shown = whole(text, "needle");
+  expect(shown.startsWith("…")).toBe(true);
+  expect(shown.endsWith("…")).toBe(true);
+  for (const word of shown.slice(1, -1).split(" ")) expect([...WORDS, "needle"]).toContain(word);
+  expect(marked(text, "needle")).toEqual(["needle"]);
+});
+
+it("shows more of what comes before a match near the end of a line", () => {
+  const text = `${sentence(100)} needle end`;
+  const shown = whole(text, "needle");
+  expect(shown.endsWith(" needle end")).toBe(true);
+  expect(shown.length).toBeGreaterThan(180);
+  expect(shown.length).toBeLessThan(230);
+});
+
+it("cuts text without spaces where it has to", () => {
+  const text = `${"漢".repeat(300)}needle${"字".repeat(300)}`;
+  expect(whole(text, "needle")).toBe(`…${"漢".repeat(60)}needle${"字".repeat(134)}…`);
+  const end = `${"漢".repeat(300)}needle`;
+  expect(whole(end, "needle")).toBe(`…${"漢".repeat(194)}needle`);
 });
 
 it("shows the start of a line where nothing is found", () => {

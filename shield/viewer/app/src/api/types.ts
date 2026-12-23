@@ -87,5 +87,7 @@ export interface SearchResult {
 /** The answer of /api/search. Built in server/search.py. */
 export interface SearchAnswer {
   results: SearchResult[];
+  /** By path: how many further lines match in a document, after the five in results. */
+  more: Record<string, number>;
   truncated: boolean;
 }

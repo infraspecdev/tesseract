@@ -1,12 +1,12 @@
-import { useId, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useId, useRef, useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import type { Feature, ReviewRun, ReviewType } from "../api/types";
 import { docUrl } from "../markdown/links";
 import { datedFirst, latestRuns, REVIEW_TITLES, runFiles, runName, runTarget } from "./reviews";
 
 const capitalised = (title: string) => title.charAt(0).toUpperCase() + title.slice(1);
 
-function Run({ run, path, onFollow }: { run: ReviewRun; path: string; onFollow: () => void }) {
+function Run({ run, path }: { run: ReviewRun; path: string }) {
   const current = runFiles(run).some((doc) => doc.path === path);
   const target = runTarget(run);
   const content = (
@@ -23,7 +23,7 @@ function Run({ run, path, onFollow }: { run: ReviewRun; path: string; onFollow: 
   return (
     <li>
       {target ? (
-        <Link className="run" to={docUrl(target.path)} onClick={onFollow}
+        <Link className="run" to={docUrl(target.path)}
           aria-current={current ? "true" : undefined}>
           {content}
         </Link>
@@ -34,7 +34,7 @@ function Run({ run, path, onFollow }: { run: ReviewRun; path: string; onFollow: 
         <ul className="run-files" aria-label="Files of this run">
           {files.map(({ name, doc }) => (
             <li key={doc.path}>
-              <Link to={docUrl(doc.path)} onClick={onFollow}
+              <Link to={docUrl(doc.path)}
                 aria-current={doc.path === path ? "page" : undefined}>
                 {name}
               </Link>
@@ -46,15 +46,13 @@ function Run({ run, path, onFollow }: { run: ReviewRun; path: string; onFollow: 
   );
 }
 
-function RunsOfType({ type, runs, path, onFollow }: {
-  type: ReviewType; runs: ReviewRun[]; path: string; onFollow: () => void;
-}) {
+function RunsOfType({ type, runs, path }: { type: ReviewType; runs: ReviewRun[]; path: string }) {
   const headingId = useId();
   return (
     <div>
       <h2 id={headingId}>{REVIEW_TITLES[type]} reviews</h2>
       <ul aria-labelledby={headingId}>
-        {datedFirst(runs).map((run) => <Run key={run.id} run={run} path={path} onFollow={onFollow} />)}
+        {datedFirst(runs).map((run) => <Run key={run.id} run={run} path={path} />)}
       </ul>
     </div>
   );
@@ -65,16 +63,34 @@ function RunsOfType({ type, runs, path, onFollow }: {
 export function ReviewRuns({ feature, path }: { feature: Feature; path: string }) {
   const [open, setOpen] = useState(false);
   const listId = useId();
+  const { key } = useLocation();
+  const button = useRef<HTMLButtonElement>(null);
+
+  // As the sidebar's menu does. Focus goes to the button, because closing hides
+  // whatever had it.
+  const close = () => {
+    setOpen(false);
+    button.current?.focus();
+  };
+  useEffect(() => {
+    if (open) close();
+  }, [key]);
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: KeyboardEvent) => event.key === "Escape" && close();
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [open]);
+
   return (
     <nav className="review-runs" aria-label="Reviews">
-      <button type="button" className="menu-button" aria-expanded={open} aria-controls={listId}
+      <button ref={button} type="button" className="menu-button" aria-expanded={open} aria-controls={listId}
         onClick={() => setOpen(!open)}>
         Reviews
       </button>
       <div id={listId} className={open ? "run-groups open" : "run-groups"}>
         {latestRuns(feature).map(({ type }) => (
-          <RunsOfType key={type} type={type} runs={feature.reviews[type]} path={path}
-            onFollow={() => setOpen(false)} />
+          <RunsOfType key={type} type={type} runs={feature.reviews[type]} path={path} />
         ))}
       </div>
     </nav>

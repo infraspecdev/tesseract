@@ -70,7 +70,7 @@ it("links every report in the current run and opens a run with no summary at its
   screen.getByText("20 May 2026");
 });
 
-it("is behind a button on a narrow screen, and closes when a link is followed", async () => {
+it("is behind a button on a narrow screen, and gives it the focus when a link closes the list", async () => {
   open("plan/2026-05-29/summary.md");
   const button = screen.getByRole("button", { name: "Reviews" });
   expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -78,4 +78,24 @@ it("is behind a button on a narrow screen, and closes when a link is followed", 
   expect(button.getAttribute("aria-expanded")).toBe("true");
   await userEvent.click(screen.getByRole("link", { name: /^28 May/ }));
   expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(button);
+});
+
+it("closes on Escape, and gives the button the focus", async () => {
+  open("plan/2026-05-29/summary.md");
+  const button = screen.getByRole("button", { name: "Reviews" });
+  await userEvent.click(button);
+  screen.getByRole("link", { name: "Summary" }).focus();
+  await userEvent.keyboard("{Escape}");
+  expect(button.getAttribute("aria-expanded")).toBe("false");
+  expect(document.activeElement).toBe(button);
+});
+
+it("leaves the focus on a link when the list was not opened, as on a wide screen", async () => {
+  open("plan/2026-05-29/summary.md");
+  const link = screen.getByRole("link", { name: "Enhanced version" });
+  await userEvent.click(link);
+  expect(document.activeElement).toBe(link);
+  await userEvent.keyboard("{Escape}");
+  expect(document.activeElement).toBe(link);
 });

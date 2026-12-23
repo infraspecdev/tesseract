@@ -403,6 +403,13 @@ main {
   margin: 2px 0 0;
 }
 
+.results .more {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
 mark {
   background: var(--tint);
   color: inherit;

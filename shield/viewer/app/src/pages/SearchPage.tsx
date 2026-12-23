@@ -33,7 +33,11 @@ function groups(index: Index, results: SearchResult[]) {
   return [...byKey];
 }
 
-function Result({ result, folder, query }: { result: SearchResult; folder: string; query: string }) {
+function Result({ result, folder, query, more }: {
+  result: SearchResult; folder: string; query: string;
+  /** How many more lines match, if this is the document's last result. */
+  more: number | undefined;
+}) {
   const { path, title, line, text } = result;
   return (
     <li>
@@ -44,6 +48,10 @@ function Result({ result, folder, query }: { result: SearchResult; folder: strin
         {excerpt(text, query).map((part, i) =>
           part.mark ? <mark key={i}>{part.text}</mark> : part.text)}
       </p>
+      {more !== undefined &&
+        <Link className="more" to={docUrl(path)}>
+          {count(more, "more match", "more matches")} in this document
+        </Link>}
     </li>
   );
 }
@@ -57,12 +65,15 @@ export function SearchPage({ index }: { index: Index }) {
 
   const isShort = Array.from(query).length < SHORTEST;
   const answer = isShort ? undefined : data;
+  // The answer holds at most five lines of a document, and says how many it left out.
+  const total = answer &&
+    Object.values(answer.more).reduce((sum, more) => sum + more, answer.results.length);
   const status =
     isShort ? "Type at least two characters in the search box."
     : !answer ? (error ? "" : `Searching for “${query}”…`)
     : answer.truncated ? `Showing the first ${answer.results.length} matches`
-    : answer.results.length === 0 ? `No matches for “${query}”`
-    : `${count(answer.results.length, "match", "matches")} for “${query}”`;
+    : total === 0 ? `No matches for “${query}”`
+    : `${count(total!, "match", "matches")} for “${query}”`;
 
   return (
     <div className="listing">
@@ -74,9 +85,10 @@ export function SearchPage({ index }: { index: Index }) {
       {answer && groups(index, answer.results).map(([key, group]) => (
         <Section key={key} title={group.title}>
           <ul className="results">
-            {group.results.map((result) => (
+            {group.results.map((result, i) => (
               <Result key={`${result.path}:${result.line}`} result={result} folder={group.folder}
-                query={query} />
+                query={query}
+                more={group.results[i + 1]?.path === result.path ? undefined : answer.more[result.path]} />
             ))}
           </ul>
         </Section>

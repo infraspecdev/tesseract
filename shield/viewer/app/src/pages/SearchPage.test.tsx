@@ -20,8 +20,9 @@ const result = (changes: Partial<SearchResult> = {}): SearchResult => ({
   path: "docs/shield/backlog-20260527/trd.md", title: "TRD", feature: "backlog-20260527", line: 7,
   text: "An atomic write", ...changes,
 });
-const answer = (results: SearchResult[] = [], truncated = false): SearchAnswer =>
-  ({ results, truncated });
+const answer = (
+  results: SearchResult[] = [], truncated = false, more: Record<string, number> = {},
+): SearchAnswer => ({ results, more, truncated });
 
 let location: ReturnType<typeof useLocation>;
 let navigate: ReturnType<typeof useNavigate>;
@@ -78,6 +79,37 @@ it("links a result to its line, and says when results are cut off or empty", asy
   await settle();
   expect(status()).toBe("No matches for “nothing”");
   expect(screen.queryByRole("link", { name: /line 7/ })).toBeNull();
+});
+
+it("gives the true total, and links to the matches a document has more of", async () => {
+  const trd = "docs/shield/backlog-20260527/trd.md", note = "docs/shield/a #1.md";
+  fakeFetch(() => answer([
+    result({ line: 1 }), result({ line: 2 }),
+    result({ path: "docs/lld/store.md", title: "store", feature: null, line: 4 }),
+    result({ path: note, title: "note", feature: null, line: 3 }),
+  ], false, { [trd]: 8, [note]: 1 }));
+  open("/search?q=atomic");
+  await settle();
+  expect(status()).toBe("13 matches for “atomic”");
+  // After the document's last shown result, and nowhere else.
+  const items = screen.getAllByRole("main")[0].querySelectorAll("li");
+  expect([...items].map((item) => item.querySelector(".more")?.textContent)).toEqual([
+    undefined, "8 more matches in this document", undefined, "1 more match in this document",
+  ]);
+  expect(screen.getByRole("link", { name: "8 more matches in this document" }).getAttribute("href"))
+    .toBe(`/doc/${trd}`);
+  expect(screen.getByRole("link", { name: "1 more match in this document" }).getAttribute("href"))
+    .toBe("/doc/docs/shield/a%20%231.md");
+});
+
+it("keeps saying first 100 when truncated, and still links to further matches", async () => {
+  const results = Array.from({ length: 100 }, (_, i) =>
+    result({ path: `docs/shield/n${Math.floor(i / 5)}.md`, feature: null, line: i % 5 + 1 }));
+  fakeFetch(() => answer(results, true, { "docs/shield/n0.md": 4 }));
+  open("/search?q=atomic");
+  await settle();
+  expect(status()).toBe("Showing the first 100 matches");
+  screen.getByRole("link", { name: "4 more matches in this document" });
 });
 
 it.each(["", "?q=", "?q=%20%20%20", "?q=a"])("shows a hint for %s", async (query) => {
