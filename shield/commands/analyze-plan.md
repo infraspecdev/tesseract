@@ -4,7 +4,6 @@ description: Analyze terraform plan output for security, cost, and destructive a
 args: "[path to plan JSON]"
 outputs:
   - review_summary    # review_type=code (treat Terraform-plan analysis as a code-review variant)
-  - review_summary_html
 ---
 
 # Analyze Terraform Plan
@@ -17,7 +16,7 @@ Analyze `terraform plan -json` output for security, cost, and operational impact
 
 ## Paths
 
-Writes registry-tracked paths under `{review_dir}` = `{output_dir}/{feature}/reviews/code/{date}{_counter}` (review_type=code). See `shield/schema/output-paths.yaml` and the counter-resolution rule in `/review`. Only `{review_summary}` (+ its HTML render) is declared — analyze-plan does not dispatch detailed reviewer subagents.
+Writes registry-tracked paths under `{review_dir}` = `{output_dir}/{feature}/reviews/code/{date}{_counter}` (review_type=code). See `shield/schema/output-paths.yaml` and the counter-resolution rule in `/review`. Only `{review_summary}` is declared — analyze-plan does not dispatch detailed reviewer subagents.
 
 ## Behavior
 
@@ -30,8 +29,7 @@ Writes registry-tracked paths under `{review_dir}` = `{output_dir}/{feature}/rev
 4. The skill analyzes: change summary, destructive actions, security changes, cost impact, drift
 5. Determine `{feature}` (current feature directory name; if none exists yet, derive from current context + `-YYYYMMDD`). Resolve `{date}{_counter}` per the counter rule in `/review`.
 6. Write the report to `{review_summary}` = `{output_dir}/{feature}/reviews/code/{date}{_counter}/summary.md`
-7. Render `{review_summary_html}` under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/summary.html`
-8. Present summary with flagged items
+7. Present summary with flagged items
 
 ## Important
 

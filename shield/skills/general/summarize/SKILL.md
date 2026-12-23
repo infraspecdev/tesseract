@@ -15,8 +15,6 @@ Write the summary using the Write tool to **exactly** this path:
 
 Where `{output_dir}` comes from `.shield.json` `output_dir` field (default `docs/shield`), `{feature}` is the feature folder name (`{feature-name}-YYYYMMDD`), `{N}` is a sequential number, and `{slug}` is a short kebab-case descriptor (e.g., `1-research`, `2-plan-review`). **Do NOT** use any other path, filename, or directory. The Write tool creates directories automatically.
 
-After writing, update `{output_dir}/manifest.json` and regenerate `{output_dir}/index.html`.
-
 ## When to Use
 
 Called automatically by each phase's orchestrator at the end of execution. Not invoked directly by users.

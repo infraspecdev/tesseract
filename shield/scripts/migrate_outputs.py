@@ -160,57 +160,6 @@ def apply_moves(moves: list[tuple[Path, Path]]) -> None:
                 p.parent.rmdir()
 
 
-# Artifact filenames the manifest tracks per feature (matches design §6.1).
-TRACKED_ARTIFACTS = {
-    "research":     "research.md",
-    "prd":          "prd.md",
-    "plan_json":    "plan.json",
-    "plan_md":      "plan.md",
-    "plan_arch_md": "plan-architecture.md",
-    "trd":          "trd.md",
-}
-
-
-def _summarize_reviews(feature_dir: Path, review_type: str) -> dict[str, object]:
-    review_root = feature_dir / "reviews" / review_type
-    if not review_root.exists():
-        return {"count": 0, "entries": []}
-    runs = sorted(d.name for d in review_root.iterdir() if d.is_dir())
-    if not runs:
-        return {"count": 0, "entries": []}
-    entries = [
-        {
-            "date": run,
-            "path": f"{feature_dir.name}/outputs/reviews/{review_type}/{run}/summary.html",
-        }
-        for run in runs
-    ]
-    return {"latest": runs[-1], "count": len(runs), "entries": entries}
-
-
-def build_manifest(output_dir: Path) -> dict:
-    """Walk {output_dir} and return a v2 manifest dict."""
-    features: list[dict] = []
-    for feature_dir in sorted(p for p in output_dir.iterdir() if p.is_dir()):
-        if feature_dir.name == "outputs":
-            continue  # global rendered output, not a feature
-        artifacts = {
-            key: (feature_dir / fname).exists()
-            for key, fname in TRACKED_ARTIFACTS.items()
-        }
-        reviews = {
-            rt: _summarize_reviews(feature_dir, rt)
-            for rt in ("prd", "plan", "code")
-        }
-        features.append({
-            "name": feature_dir.name,
-            "artifacts": artifacts,
-            "reviews": reviews,
-            "updated": datetime.now(tz=timezone.utc).isoformat(timespec="seconds"),
-        })
-    return {"schema_version": "2.1", "features": features}
-
-
 def git_dirty_paths(root: Path) -> list[str] | None:
     """Return a list of dirty git paths (porcelain output lines) under `root`.
 
@@ -233,7 +182,6 @@ def git_dirty_paths(root: Path) -> list[str] | None:
 
 def main(argv: list[str] | None = None) -> int:
     import argparse
-    import json
 
     parser = argparse.ArgumentParser(
         description="Migrate Shield output tree to new flat layout."
@@ -289,11 +237,6 @@ def main(argv: list[str] | None = None) -> int:
             apply_moves(moves)
         total_moves += len(moves)
         total_warnings += len(warnings)
-
-    if args.apply:
-        manifest = build_manifest(output_dir)
-        (output_dir / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
-        print(f"wrote manifest: {output_dir / 'manifest.json'}")
 
     mode = "applied" if args.apply else "dry-run"
     print(f"{mode}: {total_moves} moves, {total_warnings} warnings")

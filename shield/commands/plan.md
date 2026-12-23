@@ -5,8 +5,6 @@ outputs:
   - plan_json
   - plan_md
   - plan_trd_md
-  - plan_html
-  - plan_trd_html
   - prd_meta_json   # updates the PRD sidecar's linked_plans field
   - lld_draft_md    # one per lld_components[] entry (Path B); promoted to docs/lld/<component>.md by /implement step 5h
 ---
@@ -28,14 +26,10 @@ This command writes the following registry-tracked paths (see `shield/schema/out
 | `plan_json` | `{output_dir}/{feature}/plan.json` |
 | `plan_md` | `{output_dir}/{feature}/plan.md` |
 | `plan_trd_md` | `{output_dir}/{feature}/trd.md` |
-| `plan_html` | `{output_dir}/{feature}/outputs/plan.html` |
-| `plan_trd_html` | `{output_dir}/{feature}/outputs/trd.html` |
 | `prd_meta_json` | `{output_dir}/{feature}/prd.meta.json` (updated — appends to `linked_plans`) |
 | `lld_draft_md` | `{output_dir}/{feature}/lld-{component}.md` (one per `lld_components[]` entry; canonical `docs/lld/` is untouched at /plan time) |
 
-The global dashboard `{output_dir}/index.html` (registry key `global_index_html`) is updated as a side effect; it is not declared in `outputs:` because it is a cross-feature artifact, not a per-run deliverable.
-
-**Legacy keys:** `plan_arch_md` and `plan_arch_html` are deprecated and no longer written by `/plan`. They remain in the registry with `deprecated: true` so older folders containing a `plan-architecture.md` stay readable. **`/plan` never deletes or modifies an existing `plan-architecture.md`** — see "Re-run behavior" below.
+**Legacy key:** `plan_arch_md` is deprecated and no longer written by `/plan`. It remains in the registry with `deprecated: true` so older folders containing a `plan-architecture.md` stay readable. **`/plan` never deletes or modifies an existing `plan-architecture.md`** — see "Re-run behavior" below.
 
 ## Output Paths — MANDATORY
 
@@ -44,9 +38,6 @@ First, find the project root by locating `.shield.json` (check current directory
 1. `{project_root}/{output_dir}/{feature}/plan.json` — machine-readable sidecar (registry: `{plan_json}`)
 2. `{project_root}/{output_dir}/{feature}/plan.md` — canonical detailed plan markdown (registry: `{plan_md}`)
 3. `{project_root}/{output_dir}/{feature}/trd.md` — canonical 14-section Technical Requirements Document (registry: `{plan_trd_md}`)
-4. `{project_root}/{output_dir}/{feature}/outputs/plan.html` — rendered detailed plan HTML (registry: `{plan_html}`)
-5. `{project_root}/{output_dir}/{feature}/outputs/trd.html` — rendered TRD HTML (registry: `{plan_trd_html}`)
-6. `{project_root}/{output_dir}/index.html` — single dashboard linking to all artifacts (create or update; cross-feature side-effect)
 
 Where:
 - `{output_dir}` = the `output_dir` value from `.shield.json` (default: `docs/shield`)
@@ -56,7 +47,7 @@ If `--name` is not provided, derive from the topic in kebab-case. Example: `/pla
 
 Replace `{project_root}` with the absolute path to the directory containing `.shield.json`.
 
-Numbered run subfolders (`plan/{N}-{slug}/`) are gone — each plan is a single canonical pair of markdown sources at feature root, with rendered HTML under `outputs/`. Re-running `/plan` updates the same files (the plan.json sidecar is the source of truth and is updated in place).
+Numbered run subfolders (`plan/{N}-{slug}/`) are gone — each plan is a single canonical pair of markdown sources at feature root. Re-running `/plan` updates the same files (the plan.json sidecar is the source of truth and is updated in place).
 
 **Do NOT** use a relative path. **Do NOT** use the plugin directory. **Do NOT** invent custom filenames. **Do NOT** delegate to superpowers or other skills that write to different paths. The Write tool creates directories automatically.
 
@@ -109,11 +100,9 @@ Numbered run subfolders (`plan/{N}-{slug}/`) are gone — each plan is a single 
     `docs/shield/{feature}/lld-{name}.md`. The canonical
     `docs/lld/{name}.md` is **not** touched here — that's `/implement`'s
     job at milestone close.
-14. **Render HTML** — produce `{plan_trd_html}` and `{plan_html}` under `{output_dir}/{feature}/outputs/` via the render-markdown helper (mirrors the `/prd` rendering flow); see `shield:plan-docs` for the exact invocation
-15. **Update `manifest.json`** in `{output_dir}/` and **regenerate `index.html`** — single dashboard linking to all artifacts
-16. **You MUST produce all five tracked artifacts (`{plan_json}`, `{plan_md}`, `{plan_trd_md}`, `{plan_html}`, `{plan_trd_html}`) plus any feature-folder LLD drafts emitted by step 13.** No exceptions.
-17. Verify the sidecar JSON contains at least 1 epic with stories, each with acceptance criteria and (when a TRD exists) at least one `design_refs[]` entry.
-18. Offer next steps:
+14. **You MUST produce all three tracked artifacts (`{plan_json}`, `{plan_md}`, `{plan_trd_md}`) plus any feature-folder LLD drafts emitted by step 13.** No exceptions.
+15. Verify the sidecar JSON contains at least 1 epic with stories, each with acceptance criteria and (when a TRD exists) at least one `design_refs[]` entry.
+16. Tell the user: "To view it in a browser, run `/shield render`." Then offer next steps:
     - `/plan-review` — run multi-agent review on the plan
     - `/pm-sync` — sync stories to project management tool
 

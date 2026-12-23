@@ -32,7 +32,7 @@ Hooks included: whitespace hygiene, YAML/JSON validity, bash syntax, end-to-end 
 | **Inputs** | Pre-existing fixture directory under `inputs/` | Inline bash heredoc in the eval's Setup section |
 | **Output capture** | Human-driven (run agent separately, save to `results/<name>.txt`) | Automated (runner dispatches subagent via `claude --print` and captures output) |
 | **Assertions** | YAML regex with `must_find` / `should_find` / `must_not_false_positive` | Structural regex (bidirectional must-find) — every assertion matches ≥1 agent file AND every agent file matches ≥1 assertion. Qualitative LLM-judge is *optional*; deterministic evals omit `### Qualitative` and rely on structural alone. |
-| **Severity tiers** | `must_find` (FAIL) / `should_find` (WARN) / `must_not_false_positive` (FAIL) | Pass threshold per bucket (e.g. `4 of 4 structural` or `3 of 3 structural + 2 of 3 qualitative`). Coverage check: any unaccounted agent file fails. Derived globals (`manifest.json`, `index.html`, anything under `outputs/`, `changes.md`) are implicitly exempt. |
+| **Severity tiers** | `must_find` (FAIL) / `should_find` (WARN) / `must_not_false_positive` (FAIL) | Pass threshold per bucket (e.g. `4 of 4 structural` or `3 of 3 structural + 2 of 3 qualitative`). Coverage check: any unaccounted agent file fails. Only `changes.md` is implicitly exempt. HTML and `manifest.json` are not: only `/shield render` builds HTML. |
 
 **Why both exist:** specialist agents (finops-analyst, etc.) produce long reports against complex inputs; re-running them every time you tweak a regex is wasteful. Skills (prd-docs) are tested by *what the subagent does*, which isn't a static artifact — every behavior change needs a re-run.
 
@@ -61,7 +61,7 @@ EVAL_PLUGIN_DIR=$PWD/shield ./shield/evals/run-eval.sh review
 
 Without `EVAL_PLUGIN_DIR`, the dispatched `claude` uses whatever Shield version is installed, so a branch's skill edits are not exercised.
 
-Each eval prints structural and (if present) qualitative pass counts plus a `COVERAGE:` line showing how many agent-written files matched a structural pattern, then `RESULT: PASS|FAIL`. Aggregate summary at the end. Script exits 1 if any eval fails its threshold — usable as a CI gate. An eval fails if any agent-written file is unaccounted for (no structural pattern matches), unless that file is a derived global / side-artifact (`manifest.json`, `index.html`, `outputs/*`, `changes.md`).
+Each eval prints structural and (if present) qualitative pass counts plus a `COVERAGE:` line showing how many agent-written files matched a structural pattern, then `RESULT: PASS|FAIL`. Aggregate summary at the end. Script exits 1 if any eval fails its threshold — usable as a CI gate. An eval fails if any agent-written file is unaccounted for (no structural pattern matches), unless that file is the `changes.md` side-artifact. Rendered HTML and `manifest.json` count as unaccounted for.
 
 ### Eval file format
 
@@ -108,7 +108,7 @@ Omit the `### Qualitative` section entirely for fully deterministic evals; the r
 | 02 | architecture-flows-prompting | Right prompting for flow-heavy vs trivial features |
 | 03 | story-types-rewrite | new/enhancement/existing assignment for rewrites |
 | 04 | walk-order | Terminologies deferral, §5 placement, story-coverage trigger |
-| 05 | end-to-end-render | TOC, sections, Type labels, mermaid in final prd.html |
+| 05 | end-to-end-render | `/prd`, then `/shield render`: TOC, sections, Type labels, mermaid in prd.html |
 
 ### Index — writing-style
 

@@ -34,7 +34,7 @@ This command mutates `{plan_json}` = `{output_dir}/{feature}/plan.json` in place
 4. If story context exists (from sidecar or PM tool):
    - Present acceptance criteria to the user
    - Ask to confirm, edit, or skip
-   - If edited, update `{plan_json}` and re-render `{plan_html}` from the updated `{plan_md}` (via the `/plan` rendering flow)
+   - If edited, update `{plan_json}` and regenerate `{plan_md}` from it
 
 ### Implementation
 

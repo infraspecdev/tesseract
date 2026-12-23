@@ -103,7 +103,7 @@ Critical/High/Medium finding. A failed gate is a P0 regardless of persona grades
 - Leave already-complete sections unchanged — don't rewrite what's already good
 - Incorporate all P0 and P1 recommendations directly into the relevant sections
 - P2 recommendations: add as comments/suggestions, not direct changes
-- If the original plan is HTML, the enhanced plan is HTML. If markdown, keep markdown.
+- Always write the enhanced plan as Markdown, even when the original plan is HTML.
 
 ## User Report Format
 

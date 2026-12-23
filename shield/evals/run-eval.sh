@@ -140,11 +140,10 @@ run_one() {
   # a file at a wrong path won't match any assertion and is reported here.
   # This replaces the old "must-not-find" qualitative anti-pattern checks.
   #
-  # Implicitly-allowed derived/side-artifact files (no per-eval declaration
-  # required):
-  #   - docs/shield/manifest.json   (regenerated on every write)
-  #   - docs/shield/index.html      (regenerated on every write)
-  #   - any file under outputs/     (rendered HTML side-artifacts)
+  # Rendered HTML and manifest.json are NOT exempt: only /shield render builds
+  # HTML, so a skill that writes either one must fail here.
+  #
+  # Implicitly-allowed side-artifact (no per-eval declaration required):
   #   - reviews/.../changes.md      (applied-fixes log — documented in the
   #                                  design spec as a side-artifact, not a
   #                                  deliverable. Per-run optional.)
@@ -154,8 +153,8 @@ run_one() {
     [[ -z "$wf" ]] && continue
     extra_total=$((extra_total + 1))
     local rel="${wf#$workdir/}"
-    # Exempt derived globals and the changes.md side-artifact.
-    if echo "$rel" | grep -qE "(^|/)(manifest\.json|index\.html|changes\.md)$|(^|/)outputs/"; then
+    # Exempt the changes.md side-artifact.
+    if echo "$rel" | grep -qE "(^|/)changes\.md$"; then
       continue
     fi
     local matched=0

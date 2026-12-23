@@ -125,7 +125,7 @@ Confirm before starting implementation:
 
 If the user edits criteria:
 1. Update the plan sidecar JSON with the new criteria
-2. Re-render the HTML plan document from the updated sidecar
+2. Regenerate `{plan_md}` from the updated sidecar
 3. Optionally sync changes to the PM card
 
 **Do NOT skip this step.** The confirmed criteria are what `/review` will verify against.
@@ -179,7 +179,7 @@ git commit -m "feat(<feature-name>): step N — <description>"
 If implementing from a sidecar story, update the story status:
 - When starting: `"status": "in-progress"`
 - When complete: `"status": "in-review"`
-Re-render HTML after status change.
+Regenerate `{plan_md}` from the sidecar after a status change.
 
 ### 5f. Update last_aligned_with on story close
 When a story transitions to `"status": "done"` (or, in the in-review path, when
@@ -321,6 +321,6 @@ After all steps complete:
 | Skipping AC confirmation | Always confirm before implementing |
 | Implementing before tests | Write test first, confirm it fails |
 | No per-step review | Check each step before committing |
-| Not updating sidecar | Update status and re-render HTML |
+| Not updating sidecar | Update status and regenerate `{plan_md}` |
 | Giant end-of-feature commit | Commit after each step |
 | Skipping verification | Check every AC before claiming done |

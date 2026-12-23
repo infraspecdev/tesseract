@@ -1,7 +1,6 @@
 """Eval for render-output.sh — the full build: pages + dashboard assets."""
 from __future__ import annotations
 
-import json
 import subprocess
 from pathlib import Path
 
@@ -9,14 +8,13 @@ SCRIPT = Path(__file__).resolve().parent / "render-output.sh"
 
 
 def test_build_produces_pages_and_assets(tmp_path):
-    feat = tmp_path / "feat-x"
+    # Relative path with a space, and no manifest.json: both must just work.
+    out = tmp_path / "my docs"
+    feat = out / "feat-x"
     feat.mkdir(parents=True)
-    (tmp_path / "manifest.json").write_text(
-        json.dumps({"schema_version": "2.1", "features": [{"name": "feat-x"}]})
-    )
     (feat / "prd.md").write_text("# PRD\n\nbody\n")
 
-    res = subprocess.run([str(SCRIPT), str(tmp_path)], capture_output=True, text=True)
+    res = subprocess.run([str(SCRIPT), "my docs"], cwd=tmp_path, capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
 
     # pages
@@ -24,7 +22,8 @@ def test_build_produces_pages_and_assets(tmp_path):
     # dashboard + shared assets
     for asset in ["manifest.js", "index.html", "shield.css",
                   "shield-nav.js", "shield-dashboard.js"]:
-        assert (tmp_path / asset).is_file(), f"missing asset {asset}"
+        assert (out / asset).is_file(), f"missing asset {asset}"
+    assert not (out / "manifest.json").exists()
 
 
 def test_missing_dir_errors(tmp_path):

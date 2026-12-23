@@ -10,7 +10,7 @@
 name: backlog
 description: >
   Deterministic end-to-end eval for the Shield backlog feature. Each case
-  scaffolds a tiny Shield-shaped tree under tmp_path (backlog.json, manifest.json,
+  scaffolds a tiny Shield-shaped tree under tmp_path (backlog.json, feature folders,
   one or more docs/shield/<feature>/plan.json, .shield.json) and exercises one
   invariant. Fixtures are inline (built in code) for tight feedback.
 
@@ -26,7 +26,7 @@ cases:
   - eager_then_sweep_no_double_remove
   - epic_renumber_across_replan_still_resolves          # P0-2
   - cross_feature_epic_collision_stays_ambiguous        # PRD §10 / §14
-  - malformed_manifest_stays_doubt_no_crash             # drift tolerance
+  - malformed_plan_stays_doubt_no_crash                 # drift tolerance
   - concurrency_lost_update_refused                      # security P1-a
   - write_side_schema_refusal_leaves_store_unchanged    # security P1-b
   - no_stamping_plan_json_byte_unchanged_post_promotion # F6

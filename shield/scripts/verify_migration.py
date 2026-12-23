@@ -1,7 +1,7 @@
 """End-to-end smoke test for migrate_outputs.py against a copy of an output tree.
 
 Copies the source tree to a temp dir and exercises the full migration cycle:
-dry-run, apply, manifest verification, idempotence, no-data-loss. Source tree
+dry-run, apply, idempotence, no-data-loss. Source tree
 is never touched.
 
 Runnable: `uv run --with pyyaml shield/scripts/verify_migration.py [--source DIR] [--keep]`
@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import json
 import shutil
 import subprocess
 import sys
@@ -77,7 +76,7 @@ def verify(tmp_tree: Path, *, check_known_moves: bool) -> list[str]:
             if needle not in dry.stdout:
                 failures.append(f"dry-run missing warning containing {needle!r}")
 
-    # 2. --apply moves files and writes manifest.
+    # 2. --apply moves files.
     apply = _run_migrate(tmp_tree, apply=True)
     if apply.returncode != 0:
         failures.append(f"--apply exited {apply.returncode}: {apply.stderr.strip()}")
@@ -93,23 +92,7 @@ def verify(tmp_tree: Path, *, check_known_moves: bool) -> list[str]:
             if old in before and before[old] != _sha256(tmp_tree / new):
                 failures.append(f"content changed during move: {old} -> {new}")
 
-    # 3. Manifest written with schema_version: 2 or "2.1".
-    manifest_path = tmp_tree / "manifest.json"
-    if not manifest_path.exists():
-        failures.append("manifest.json not created by --apply")
-    else:
-        try:
-            manifest = json.loads(manifest_path.read_text())
-            if manifest.get("schema_version") not in (2, "2.1"):
-                failures.append(
-                    f"manifest schema_version not in {{2, '2.1'}} (got {manifest.get('schema_version')!r})"
-                )
-            if not isinstance(manifest.get("features"), list):
-                failures.append("manifest missing features list")
-        except json.JSONDecodeError as exc:
-            failures.append(f"manifest is not valid JSON: {exc}")
-
-    # 4. Idempotent: rerun dry-run reports 0 moves. Warnings about unrecognized
+    # 3. Idempotent: rerun dry-run reports 0 moves. Warnings about unrecognized
     #    files (e.g. handoff.md) can legitimately persist — they describe stable
     #    facts about the tree, not pending work.
     rerun = _run_migrate(tmp_tree, apply=False)
@@ -118,16 +101,11 @@ def verify(tmp_tree: Path, *, check_known_moves: bool) -> list[str]:
             "not idempotent — second dry-run reported non-zero moves:\n" + rerun.stdout
         )
 
-    # 5. No data loss: every original file hash still present somewhere
-    #    (manifest.json is the only legitimate new file).
+    # 4. No data loss: every original file hash still present somewhere.
     after = _collect_file_hashes(tmp_tree)
-    after_minus_manifest = {k: v for k, v in after.items() if k != "manifest.json"}
-    if len(after_minus_manifest) != len(before):
-        failures.append(
-            f"file count changed: before={len(before)}, "
-            f"after (excl. manifest)={len(after_minus_manifest)}"
-        )
-    missing_hashes = set(before.values()) - set(after_minus_manifest.values())
+    if len(after) != len(before):
+        failures.append(f"file count changed: before={len(before)}, after={len(after)}")
+    missing_hashes = set(before.values()) - set(after.values())
     if missing_hashes:
         failures.append(
             f"{len(missing_hashes)} original file hash(es) missing after migration — possible data loss"

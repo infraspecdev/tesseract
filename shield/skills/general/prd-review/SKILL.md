@@ -23,10 +23,6 @@ All review output goes into a per-run, date-keyed folder under the feature's `re
     ├── tech-lead-reviewer.md               ← {review_detailed} (agent=tech-lead-reviewer)
     ├── dx-reviewer.md                      ← {review_detailed} (agent=dx-reviewer)
     └── finops-analyst.md                   ← {review_detailed} (agent=finops-analyst)
-
-{output_dir}/{feature}/outputs/reviews/prd/{date}{_counter}/  ← {review_outputs_dir}
-├── summary.html                            ← {review_summary_html}
-└── enhanced-prd.html                       ← {review_enhanced_html}
 ```
 
 Where `{output_dir}` comes from `.shield.json` `output_dir` field (default `docs/shield`), `{feature}` is the feature folder (`{feature-name}-YYYYMMDD`), `{date}` is today's ISO date (`YYYY-MM-DD`), and `{_counter}` is empty for the first run of the day or `_2`, `_3`, ... on same-day collisions. Numbered-run subfolders (`prd-review/{N}-{slug}/`) are gone. Reviews never overwrite prior runs.
@@ -58,8 +54,7 @@ At startup, call execute-steps to register these steps. Execute them in order, u
 | 6 | Aggregate grades + compute composite + apply P0-gate — see `scoring.md` | always | Yes |
 | 7 | Generate enhanced-prd.md with inline annotations | always | Yes |
 | 8 | Write summary.md, review-comments.json, detailed/<persona>.md | always | Yes |
-| 9 | Update manifest.json, regenerate index.html dashboard | always | Yes |
-| 10 | Offer apply options (use as canonical / convert back / skip) | always | Yes |
+| 9 | Offer apply options (use as canonical / Notion version / skip) | always | Yes |
 
 ## Workflow
 
@@ -181,36 +176,7 @@ Write the result to `enhanced-prd.md`.
 | `detailed/dx-reviewer.md` | DX persona's anti-pattern findings + clarity notes |
 | `detailed/finops-analyst.md` | Cost persona's full report |
 
-### 7b. Render review HTML
-
-Render `summary.md` and `enhanced-prd.md` into `{review_outputs_dir}` via the shared shell, then refresh the manifest-derived page assets:
-
-```bash
-"$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-  --md    {review_dir}/summary.md \
-  --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-  --out   {review_outputs_dir}/summary.html \
-  --assets-root "{output_dir}" \
-  --title "Review — {feature}"
-
-"$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-  --md    {review_dir}/enhanced-prd.md \
-  --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-  --out   {review_outputs_dir}/enhanced-prd.html \
-  --assets-root "{output_dir}" \
-  --title "Review — {feature}"
-
-uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"
-```
-
-Do NOT write per-skill `*.shell.html` files — the shared shell at `$CLAUDE_PLUGIN_ROOT/templates/shell.html` owns DOCTYPE/head/nav/footer.
-
-### 8. Update manifest + dashboard
-
-- Append a new entry to `{output_dir}/manifest.json`
-- Regenerate `{output_dir}/index.html` to show the new review with verdict badge
-
-### 9. Offer apply options
+### 8. Offer apply options
 
 Emit to user (template):
 
@@ -227,9 +193,10 @@ Files written:
 
 What next?
 1. **Use enhanced as canonical PRD** — copy `{review_enhanced}` to `{prd}` (i.e. `{output_dir}/{feature}/prd.md`) so downstream Shield commands consume the fixed version
-2. **Convert back to original format** — produce `enhanced-prd.<ext>` in source's format (HTML / Notion-flavored markdown)
-3. **Skip** — keep `{review_enhanced}` in `{review_dir}`; do nothing else
+2. **Skip** — keep `{review_enhanced}` in `{review_dir}`; do nothing else
 ```
+
+When the source PRD came from Notion, also offer: **Notion version** — write `enhanced-prd.notion.md` in Notion-flavored Markdown. Never offer HTML, even for an HTML source; `/shield render` builds HTML.
 
 User picks; Shield executes.
 

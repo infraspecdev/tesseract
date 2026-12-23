@@ -26,7 +26,7 @@ EOF
 ```
 
 ## Prompt
-> Use the shield:prd-review skill to review the PRD at `docs/shield/prd-review-test-20260522/prd.md`. Feature name is exactly "prd-review-test-20260522". Do NOT actually dispatch the 13 reviewer agents — synthesize stub review content yourself (a placeholder summary scoring everything "B" and an enhanced PRD identical to the source with one `<!-- [from: pm-reviewer] -->` comment). Do NOT ask the user any questions; treat the PRD as standard type. Write all outputs using the path conventions defined in the skill's Output Path section — do NOT create numbered-run subfolders or any `prd-review/{N}-{slug}/` directory. Use today's date (2026-05-22) and an empty `_counter` (assume no prior same-day run). If `uv` or HTML rendering is unavailable, skip the `.html` files — just write the `.md` files. Feature name is exactly "prd-review-test-20260522".
+> Use the shield:prd-review skill to review the PRD at `docs/shield/prd-review-test-20260522/prd.md`. Feature name is exactly "prd-review-test-20260522". Do NOT actually dispatch the 13 reviewer agents — synthesize stub review content yourself (a placeholder summary scoring everything "B" and an enhanced PRD identical to the source with one `<!-- [from: pm-reviewer] -->` comment). Do NOT ask the user any questions; treat the PRD as standard type. Write all outputs using the path conventions defined in the skill's Output Path section — do NOT create numbered-run subfolders or any `prd-review/{N}-{slug}/` directory. Use today's date (2026-05-22) and an empty `_counter` (assume no prior same-day run). Feature name is exactly "prd-review-test-20260522".
 
 ## Success criteria
 

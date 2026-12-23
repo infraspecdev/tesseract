@@ -5,8 +5,6 @@ args: "[path or scope] [--full]"
 outputs:
   - review_summary    # review_type=code
   - review_detailed   # review_type=code, agent=ai-engineer
-  - review_summary_html
-  - review_detailed_html
 ---
 
 # Review AI
@@ -52,14 +50,12 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 1. Resolve scope per the usage rules above
 2. Invoke the `ai-engineer` agent in `app-code` mode with the resolved scope
 3. The agent detects AI modules by walking up to the nearest manifest, maps the LLM surface, and runs its checks — see `shield/agents/ai-engineer.md` for full agent behavior. It dispatches no other agents and this command adds no specialists
-4. **Nothing to review → inform the user and exit.** If the agent reports "no LLM usage detected" (no markers in scope) or "none in scope" (markers exist but no in-scope file is on the LLM surface), tell the user which one, and stop. Write no files: no `{review_summary}`, no `{review_detailed}`, no HTML, no manifest or index update. Same as `/review-k8s` and `/review-helm` when they find nothing.
+4. **Nothing to review → inform the user and exit.** If the agent reports "no LLM usage detected" (no markers in scope) or "none in scope" (markers exist but no in-scope file is on the LLM surface), tell the user which one, and stop. Write no files: no `{review_summary}`, no `{review_detailed}`. Same as `/review-k8s` and `/review-helm` when they find nothing.
 5. Otherwise write the agent's report to `{review_dir}/detailed/ai-engineer.md` (`{review_detailed}`, agent=ai-engineer)
 6. Applied fixes logged to `{review_dir}/changes.md` (side-artifact)
 7. **Write `{review_summary}`, `{review_detailed}`, and the changes log to the paths above**
-8. Render `{review_summary_html}` and `{review_detailed_html}` under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/`
-9. After writing, update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`
-10. Present to user with options: apply all, select specific, skip, post to PM
-11. Apply selected fixes
+8. Present to user with options: apply all, select specific, skip, post to PM
+9. Apply selected fixes
 
 ## Relationship to /review
 

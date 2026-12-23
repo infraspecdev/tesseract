@@ -17,7 +17,7 @@ forwarding of each story's `design_refs[]` as web links on the synced task
 
 ## Paths
 
-This command mutates `{plan_json}` = `{output_dir}/{feature}/plan.json` in place — adding PM tool IDs and URLs to stories after sync. It does NOT write any new files; the `{plan_md}` / `{plan_html}` renders are regenerated from the updated sidecar by the `/plan` rendering flow.
+This command mutates `{plan_json}` = `{output_dir}/{feature}/plan.json` in place — adding PM tool IDs and URLs to stories after sync. It does NOT write any new files; `{plan_md}` is regenerated from the updated sidecar.
 
 ## Behavior
 
@@ -38,7 +38,7 @@ This command mutates `{plan_json}` = `{output_dir}/{feature}/plan.json` in place
      `forward_design_refs(task_id, refs) -> ForwardResult`. Anchorless
      placeholders (LLD `TODO`) are skipped without an HTTP write.
    - Updates `{plan_json}` with PM IDs and URLs
-   - Re-renders `{plan_md}` / `{plan_html}` from the updated sidecar
+   - Regenerates `{plan_md}` from the updated sidecar
 5. Invoke `shield:summarize` to produce a sync summary
 6. Offer next steps: `/pm-status`, `/implement`
 

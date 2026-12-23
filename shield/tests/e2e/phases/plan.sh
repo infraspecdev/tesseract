@@ -1,6 +1,6 @@
 # Phase: plan
 # Fixture: post-research (optionally reads research docs)
-# Produces: {output_dir}/{feature}/plan.json, plan/{N}-{slug}/architecture.html, plan/{N}-{slug}/plan.html
+# Produces: {output_dir}/{feature}/{plan.json,plan.md,trd.md}
 
 PHASE_FIXTURE="post-research"
 PHASE_TIMEOUT=1200
@@ -45,6 +45,17 @@ phase_assertions() {
     FAIL=$((FAIL + 1))
   fi
 
-  assert_file_glob "$project_dir" "docs/shield/*/plan/*/architecture.html" "architecture.html created"
-  assert_file_glob "$project_dir" "docs/shield/*/plan/*/plan.html" "plan.html created"
+  assert_file_glob "$project_dir" "docs/shield/*/plan.md" "plan.md created"
+  assert_file_glob "$project_dir" "docs/shield/*/trd.md" "trd.md created"
+
+  # Only /shield render builds HTML.
+  local html
+  html=$(find "$project_dir/docs/shield" -name "*.html" -type f 2>/dev/null | head -1)
+  if [ -z "$html" ]; then
+    echo "  [PASS] no HTML written"
+    PASS=$((PASS + 1))
+  else
+    echo "  [FAIL] skill wrote HTML: $html"
+    FAIL=$((FAIL + 1))
+  fi
 }

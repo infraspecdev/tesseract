@@ -12,13 +12,12 @@ Author a new PRD with the Shield 20-section problem-first scaffold (or 10-sectio
 ```
 {output_dir}/{feature}/
 ├── prd.md            ← registry: {prd}      = {feature_dir}/prd.md
-├── outputs/prd.html  ← registry: {prd_html} = {feature_outputs}/prd.html
 └── prd.meta.json     ← side-artifact (metadata sidecar, not in registry)
 ```
 
 Where `{output_dir}` comes from `.shield.json` and `{feature}` is the feature folder. Numbered run subfolders (`prd/{N}-{slug}/`) are gone — prd.md lives flat in the feature folder.
 
-`prd.meta.json` is metadata (records type, status, owner, last_updated, rubric_version, and `linked_plans` auto-populated by `/plan`) — it is a side-artifact like the manifest, not a primary deliverable, so it is not in the `outputs:` registry.
+`prd.meta.json` is metadata (records type, status, owner, last_updated, rubric_version, and `linked_plans` auto-populated by `/plan`) — it is a side-artifact, not a primary deliverable, so it is not in the `outputs:` registry.
 
 ## When to Use
 
@@ -52,8 +51,8 @@ Where `{output_dir}` comes from `.shield.json` and `{feature}` is the feature fo
 | 13 | Build Terminologies (§2) — research-glossary copy + LLM scan of drafted body, user confirms | always | Yes |
 | 14 | Apply custom-template merging if `.shield.json.prd_template` is set | only if config set | conditional |
 | 14b | Apply `shield:writing-style` to all author-written prose (NOT rendered/marker-wrapped sections or the §2 Terminologies table values) before writing | always | Yes |
-| 15 | Write `prd.md`, `prd.html`, `prd.meta.json` | always | Yes |
-| 16 | Update manifest, regenerate index.html | always | Yes |
+| 15 | Write `prd.md`, `prd.meta.json` | always | Yes |
+| 16 | Offer next steps | always | Yes |
 
 ## Workflow
 
@@ -292,41 +291,15 @@ If `.shield.json.prd_template` is set:
 ### 15. Write artifacts
 
 - Write `{output_dir}/{feature}/prd.md` (registry key: `prd`)
-- **Pre-flight: ensure `uv` is available.** Run `command -v uv` first. If missing, do NOT call the renderer yet — first prompt the user:
-  ```
-  prd.html rendering requires uv (one-time install, ~/.local/bin).
-  Install now? (y/n)
-    [y] Run: curl -LsSf https://astral.sh/uv/install.sh | sh
-    [n] Skip — prd.md is written, prd.html will be missing until you re-run /prd after installing uv
-  ```
-  If user agrees, run the installer via Bash, then `export PATH="$HOME/.local/bin:$PATH"` in the same shell so the next step finds it. If user declines, write `prd.md` and `prd.meta.json` but skip `prd.html` and surface the warning in the step-16 summary.
-- Render `{output_dir}/{feature}/outputs/prd.html` (registry key: `prd_html`) via the helper using the shared shell at `$CLAUDE_PLUGIN_ROOT/templates/shell.html`:
-  1. Ensure the `{output_dir}/{feature}/outputs/` directory exists before writing.
-  2. From the feature dir, run:
-     ```bash
-     "$CLAUDE_PLUGIN_ROOT/scripts/render-markdown.sh" \
-       --md    prd.md \
-       --shell "$CLAUDE_PLUGIN_ROOT/templates/shell.html" \
-       --out   outputs/prd.html \
-       --assets-root "{output_dir}" \
-       --title "PRD — {feature}"
-     ```
-  3. Refresh the manifest-derived page assets (manifest.js + static asset bundle):
-     ```bash
-     uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"
-     ```
-  Do NOT write per-skill `*.shell.html` files — the shared shell at `$CLAUDE_PLUGIN_ROOT/templates/shell.html` owns DOCTYPE/head/nav/footer. Do NOT hand-render `prd.html` or pipe through pandoc/`python-markdown` — those mis-handle nested lists, lists-after-paragraphs, mermaid fence rules, and loose/tight wrapping.
 - Write `{output_dir}/{feature}/prd.meta.json` (per `meta-schema.md`) — side-artifact metadata sidecar, not a primary deliverable
 
-### 16. Update dashboard
-
-- Append new entry to `{output_dir}/manifest.json`
-- Regenerate `{output_dir}/index.html`
-
-### 17. Offer next steps
+### 16. Offer next steps
 
 ```
-PRD authored. What's next?
+PRD authored: {output_dir}/{feature}/prd.md
+To view it in a browser, run `/shield render`.
+
+What's next?
 
 - /prd-review   — review for gaps (reads prd.md from the feature folder)
 - /plan         — generate a technical plan from this PRD
@@ -348,14 +321,11 @@ PRD authored. What's next?
 | Mirroring §8 story AC as G/W/T FRs in §9 | §9 should only contain rules §8 doesn't capture (cross-story invariants, architectural commitments, negative "shall not" requirements, background/operational behaviors, data-handling rules, inter-service contracts). If an FR has a 1:1 back-pointer to a single story and says nothing the story doesn't, drop it. |
 | Auto-detecting type without confirming with user | Type detection is best-effort; ALWAYS confirm with user |
 | Writing to a path other than {output_dir}/{feature}/ (e.g. creating a numbered prd/{N}-{slug}/ subfolder) | prd.md must be written flat in the feature folder: {output_dir}/{feature}/prd.md |
-| Writing a per-skill `prd.shell.html` | The HTML shell is centralized at `$CLAUDE_PLUGIN_ROOT/templates/shell.html` — point `--shell` at it. Do not write or delete per-skill shell files. |
-| Hand-rendering prd.html without render-markdown.sh | Always use render-markdown.sh; other renderers don't apply the mermaid fence rule or anchors plugin |
-| Skipping `write_shield_assets.py` after rendering | Every render pass MUST end with `uv run "$CLAUDE_PLUGIN_ROOT/scripts/write_shield_assets.py" --output-dir "{output_dir}"` so manifest.js + static assets stay in sync with manifest.json |
 | Dropping or duplicating lean §8 Milestones during upgrade to standard | The lean §8 Milestones table MUST migrate into standard §15's Milestones sub-table. Do NOT keep it as standalone §8 (that's Stories in standard) and do NOT duplicate it. The upgrade flow's Note line explicitly calls this out — agents that miss it produce corrupted PRDs. |
 
 ## See Also
 
-- `templates.md` — 20-section scaffold + 10-section lean variant + HTML render templates
+- `templates.md` — 20-section scaffold + 10-section lean variant
 - `meta-schema.md` — prd.meta.json schema
 - `type-detection.md` — lean vs standard heuristics
 - `shield:story-coverage` skill — invoked between Sections 6 and 8 for scaffolding

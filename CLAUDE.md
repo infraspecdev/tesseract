@@ -8,24 +8,25 @@ This is a Claude Code plugin marketplace containing multiple independent plugins
 
 ```
 tesseract/
-├── .claude-plugin/marketplace.json   # Marketplace registry — lists all plugins
-├── infra-review/                     # Plugin: Terraform/Atmos review agents
+├── .claude-plugin/marketplace.json   # Marketplace registry — lists all plugins and versions
+├── shield/                           # Plugin: unified SDLC plugin (the active one)
 │   ├── .claude-plugin/plugin.json
-│   ├── agents/                       # Subagent definitions (markdown)
 │   ├── commands/                     # Slash commands (markdown)
-│   ├── hooks/                        # SessionStart + PostToolUse hooks
-│   ├── scripts/                      # Helper scripts for hooks
-│   └── skills/                       # Auto-invoked skills (SKILL.md)
-├── clickup-sprint-planner/           # Plugin: ClickUp sprint planning MCP server
-│   ├── .claude-plugin/plugin.json
-│   ├── .mcp.json                     # MCP server configuration
-│   ├── commands/                     # Slash commands
-│   ├── server/                       # Python MCP server (mcp[cli] + httpx)
-│   ├── skills/                       # Auto-invoked skills
-│   └── examples/                     # Example config files
-└── dev-workflow/                     # Plugin: Research + TDD skills
-    ├── .claude-plugin/plugin.json
-    └── skills/                       # Auto-invoked skills
+│   ├── skills/                       # Auto-invoked skills, grouped by domain
+│   ├── agents/                       # Subagent definitions (markdown)
+│   ├── hooks/                        # Lifecycle hooks and their shell scripts
+│   ├── scripts/                      # Python and shell helpers, with their tests
+│   ├── adapters/                     # Python MCP servers for PM tools
+│   ├── backlog/                      # Python package behind /backlog
+│   ├── schema/, schemas/             # Output-path registry and JSON schemas
+│   ├── templates/                    # HTML shell and assets for /shield render
+│   ├── evals/                        # Executable evals
+│   ├── tests/                        # Test suite run by `make ci`
+│   └── docs/artifacts.md             # What each generated file is for
+├── docs/                             # Specs, plans and Shield output for this repo
+├── infra-review/                     # Plugin: DEPRECATED, use shield
+├── clickup-sprint-planner/           # Plugin: DEPRECATED, use shield
+└── dev-workflow/                     # Plugin: DEPRECATED, use shield
 ```
 
 ## Key Conventions
@@ -40,6 +41,7 @@ tesseract/
 - **Hooks** use `hooks.json` to register shell scripts for Claude Code lifecycle events.
 - **MCP servers** are configured in `.mcp.json` at the plugin root.
 - **Doc-authoring skills** (any skill that writes a doc to `docs/shield/`) MUST apply the `shield:writing-style` skill to their author-written prose before writing — see `shield/skills/general/writing-style/SKILL.md`. This keeps generated docs simple, clear, and concise. It applies to prose only, never to rendered/marker-wrapped sections or JSON sidecars.
+- **Shield rendering**: Shield skills, commands, agents and hooks write Markdown and JSON only. Only `/shield render` builds HTML. The folders are the index: find features with `shield/scripts/shield_index.py`, and don't add a separate index file. CI checks this with `shield/scripts/check_render_separation.py`.
 
 ## Working with the Codebase
 

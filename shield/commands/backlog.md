@@ -34,8 +34,8 @@ proposed-new at capture.
 
 1. **view** — Read `docs/shield/backlog.json`; render entries sorted by `order`.
    Each line shows id, feature, epic, source, text. Pipeline status badges
-   (`research / prd / plan`) are derived from `docs/shield/manifest.json`
-   artifact flags at view time. Empty backlog renders `Backlog is empty — no entries.`
+   (`research / prd / plan`) are derived at view time by
+   scanning the feature folders (`shield/scripts/shield_index.py`). Empty backlog renders `Backlog is empty — no entries.`
    The view path optionally runs a lazy reconciliation sweep before rendering
    (controlled by `.shield.json` kill switch).
 

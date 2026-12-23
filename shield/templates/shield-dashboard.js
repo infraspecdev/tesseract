@@ -7,18 +7,24 @@
     if (html != null) e.innerHTML = html;
     return e;
   }
-  var LINKS = [
-    ["research", "Research", "research.html"],
-    ["prd", "PRD", "prd.html"],
-    ["trd", "TRD", "trd.html"],
-    ["plan_md", "Plan", "plan.html"],
-  ];
   var PIPELINE = [
     ["Research", function (a) { return a.research; }],
     ["PRD", function (a) { return a.prd; }],
-    ["Plan", function (a) { return a.plan_md || a.plan_json; }],
+    ["Plan", function (a, f) {
+      return a.plan_md || a.plan_json || (f.pages || []).some(function (p) { return p.tag === "plan"; });
+    }],
     ["Implement", function (a, f) { return (f.reviews && f.reviews.code && f.reviews.code.count) > 0; }],
   ];
+  function pipelineState(f) {
+    return PIPELINE.map(function (p) { return [p[0], !!p[1](f.artifacts || {}, f)]; });
+  }
+
+  // Export pure logic for unit tests (Node); a no-op in browsers.
+  if (typeof module !== "undefined" && module.exports) {
+    module.exports = { pipelineState: pipelineState };
+  }
+  if (typeof document === "undefined") return;
+
   function card(f) {
     var c = el("div", "dash-card");
     var head = el("div");
@@ -26,24 +32,16 @@
     head.appendChild(el("span", "date", f.updated ? f.updated.slice(0, 10) : ""));
     c.appendChild(head);
     var pipe = el("div", "pipeline");
-    PIPELINE.forEach(function (p) {
-      var done = !!p[1](f.artifacts || {}, f);
-      pipe.appendChild(el("span", "pipe-step" + (done ? " done" : ""), p[0]));
+    pipelineState(f).forEach(function (s) {
+      pipe.appendChild(el("span", "pipe-step" + (s[1] ? " done" : ""), s[0]));
     });
     c.appendChild(pipe);
     var links = el("div", "dash-links");
-    LINKS.forEach(function (l) {
-      if (f.artifacts && f.artifacts[l[0]]) {
-        var a = el("a", null, l[1]);
-        a.setAttribute("href", f.name + "/outputs/" + l[2]);
-        links.appendChild(a);
-      }
+    (f.pages || []).forEach(function (p) {
+      var a = el("a", null, p.label);
+      a.setAttribute("href", p.href);
+      links.appendChild(a);
     });
-    if (f.artifacts && f.artifacts.plan_json) {
-      var aj = el("a", null, "Sidecar JSON");
-      aj.setAttribute("href", f.name + "/plan.json");
-      links.appendChild(aj);
-    }
     c.appendChild(links);
     return c;
   }

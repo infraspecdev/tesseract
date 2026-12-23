@@ -2,7 +2,7 @@
 name: migrate
 description: Migrate from old plugins (infra-review, clickup-sprint-planner, dev-workflow) to Shield
 outputs:
-  - manifest
+  - plan_json
 ---
 
 # Shield Migrate
@@ -130,47 +130,33 @@ For each phase, parse the HTML `detailed-plan.html` using these selectors:
 
 ### 3c. Copy HTML docs to feature folder
 
-For each phase, land artifacts in the new flat layout (no numbered-run subfolders):
-- Copy `phases/<phase>/architecture.html` → `{plan_arch_html}` = `{output_dir}/{feature}/outputs/plan-architecture.html`
-- Copy `phases/<phase>/detailed-plan.html` → `{plan_html}` = `{output_dir}/{feature}/outputs/plan.html`
+These are original documents, so git must keep them. Do NOT put them under `outputs/`, which is gitignored. For each phase:
+- Copy `phases/<phase>/architecture.html` → `{output_dir}/{feature}/plan/1-migrated/architecture.html`
+- Copy `phases/<phase>/detailed-plan.html` → `{output_dir}/{feature}/plan/1-migrated/plan.html`
+
+`/shield render` links to them from there.
 
 Update the `<meta name="sidecar">` tag in each plan HTML to point to the new sidecar path:
 ```html
-<meta name="sidecar" content="../plan.json">
+<meta name="sidecar" content="../../plan.json">
 ```
 
-Replace any old `nav.js` script references (e.g., `<script src="../nav.js">`) with the new path:
-```html
-<script src="nav.js"></script>
-```
+Remove any old `nav.js` script tag (e.g., `<script src="../nav.js"></script>`). That file is not migrated.
 
-### 3d. Generate navigation
-
-**`{output_dir}/index.html`** — a card-grid overview page linking to all feature folders and their artifacts. For each feature, show:
-- Phase tag with color (P1=purple, P2=teal, P3=blue, P4=orange, P5=red, P6=brown)
-- Phase name, timeline, description
-- Links: Architecture, Detailed Plan, Sidecar JSON (`{feature}/plan.json`)
-- Story count
-- Deprioritised/rejected phases shown with reduced opacity and status labels
-
-Also include sections for Reviews and Plan Sidecars at the bottom.
-
-**`{manifest}`** = `{output_dir}/manifest.json` — populate with all migrated feature folders, their `{plan_json}` paths, and latest pointers for each phase. This is the source of truth that `index.html` reads. See `manifest-schema.md` for the full schema.
-
-### 3e. Copy review artifacts
+### 3d. Copy review artifacts
 
 For each review directory, use the new date-keyed layout (derive `{date}` from the review folder name when available, otherwise use the file modified date):
 - Copy `review/<date>-<name>/analysis.md` → `{review_summary}` = `{output_dir}/{feature}/reviews/plan/{date}/summary.md`
 - Copy `review/<date>-<name>/plan.md` → `{review_enhanced}` = `{output_dir}/{feature}/reviews/plan/{date}/enhanced-plan.md`
 
-### 3f. Migrate legacy shield/plan.json
+### 3e. Migrate legacy shield/plan.json
 
 If `shield/plan.json` exists (old single-plan path):
 - Read the JSON, derive a feature name from the `project` or `phase` field
 - Write to `{plan_json}` = `{output_dir}/{feature}/plan.json`, adding the `name` field
 - Delete `shield/plan.json`
 
-### 3g. Migrate old Shield v2.x `shield/docs/` structure
+### 3f. Migrate old Shield v2.x `shield/docs/` structure
 
 If `shield/docs/` exists with Shield v2.x artifacts (plans, research, reviews):
 
@@ -178,15 +164,13 @@ If `shield/docs/` exists with Shield v2.x artifacts (plans, research, reviews):
 |----------|----------|
 | `shield/docs/plans/<name>.json` | `{plan_json}` = `{output_dir}/{name}-YYYYMMDD/plan.json` (use file modified date) |
 | `shield/docs/research-YYYYMMDD-HHMMSS.md` | `{research}` = `{output_dir}/{feature}/research.md` |
-| `shield/docs/architecture-YYYYMMDD-HHMMSS.html` | `{plan_arch_html}` = `{output_dir}/{feature}/outputs/plan-architecture.html` |
+| `shield/docs/architecture-YYYYMMDD-HHMMSS.html` | `{output_dir}/{feature}/plan/1-migrated/architecture.html` |
 | `shield/docs/plan-YYYYMMDD-HHMMSS.html` | `{output_dir}/{feature}/plan/1-migrated/plan.html` |
 | `shield/docs/reviews-<ts>/summary/code-review-summary.md` | `{output_dir}/{feature}/code-review/1-migrated/summary.md` |
 | `shield/docs/reviews-<ts>/summary/plan-review-summary.md` | `{output_dir}/{feature}/plan-review/1-migrated/summary.md` |
 | `shield/docs/reviews-<ts>/detailed/` | `{output_dir}/{feature}/{review-type}/1-migrated/detailed/` |
 
 - Derive `{feature}` from the plan name in `plans/<name>.json`. If research/reviews exist without a matching plan, ask the user for a feature name.
-- Generate `manifest.json` with all migrated features
-- Generate `index.html` from the manifest
 - Offer to delete `shield/docs/` after verification
 
 ## Phase 4: Summary
@@ -211,11 +195,9 @@ Plans (7 phases migrated):
   ✓ {output_dir}/account-migration-YYYYMMDD/plan.json (P6 — 5 stories, 5 with ClickUp IDs)
 
 HTML docs copied to feature folders:
-  ✓ 14 architecture + plan HTML files under {output_dir}/{feature}/outputs/
-    ({plan_html} and {plan_arch_html} — flat layout, no numbered runs)
+  ✓ 14 architecture + plan HTML files under {output_dir}/{feature}/plan/1-migrated/
+    (tracked by git; commit them with plan.json)
   ✓ Meta tags updated to reference sidecar JSON
-  ✓ {output_dir}/index.html — card-grid overview linking all artifacts
-  ✓ {manifest} = {output_dir}/manifest.json — feature folder registry
 
 Reviews:
   ✓ {output_dir}/{feature}/reviews/plan/{date}/summary.md       ({review_summary})
@@ -234,7 +216,8 @@ Next steps:
   2. Verify plan sidecars: cat {output_dir}/eks-foundation-YYYYMMDD/plan.json | jq '.epics[0].stories | length'
   3. Run /pm-status to verify ClickUp connection
   4. Run /pm-sync to verify stories match ClickUp state
-  5. Uninstall old plugins: infra-review, clickup-sprint-planner, dev-workflow
+  5. Run /shield render to browse the migrated docs
+  6. Uninstall old plugins: infra-review, clickup-sprint-planner, dev-workflow
 ```
 
 ## Important

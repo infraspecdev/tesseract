@@ -30,6 +30,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT / "shield" / "backlog"))
+sys.path.insert(0, str(REPO_ROOT / "shield" / "scripts"))
 
 from shield_backlog import (  # noqa: E402
     BacklogInvalid,
@@ -41,6 +42,7 @@ from shield_backlog import (  # noqa: E402
 )
 from shield_backlog.reconciler import Verdict, reconcile  # noqa: E402
 from shield_backlog.view import render  # noqa: E402
+from shield_index import scan  # noqa: E402
 
 
 VALIDATE_BACKLOG = REPO_ROOT / "shield" / "scripts" / "validate_backlog.py"
@@ -52,12 +54,9 @@ VALIDATE_BACKLOG = REPO_ROOT / "shield" / "scripts" / "validate_backlog.py"
 class World:
     root: Path
     backlog: Path
-    manifest: Path
+    output_dir: Path
     shield_json: Path
     removed_log: Path
-
-    def write_manifest(self, features):
-        self.manifest.write_text(json.dumps({"schema_version": 2, "features": features}))
 
     def write_plan(self, feature_slug, epics):
         feat = self.root / "docs" / "shield" / feature_slug
@@ -82,7 +81,7 @@ def scaffold():
         yield World(
             root=root,
             backlog=backlog,
-            manifest=shield_dir / "manifest.json",
+            output_dir=shield_dir,
             shield_json=root / "shield.json",
             removed_log=root / "removed.log",
         )
@@ -122,12 +121,12 @@ def case_capture_user_and_agent_both_succeed():
 
 def case_view_renders_with_status_badges_pinned_format():
     with scaffold() as w:
-        w.write_manifest([
-            {"name": "auth", "artifacts": {"research": True, "prd": True, "plan_json": False}}
-        ])
+        auth = w.output_dir / "auth"
+        auth.mkdir()
+        (auth / "research.md").write_text("# Research\n")
+        (auth / "prd.md").write_text("# PRD\n")
         capture("rotate", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
-        manifest = json.loads(w.manifest.read_text())
-        out = render(read_backlog(w.backlog), manifest=manifest)
+        out = render(read_backlog(w.backlog), manifest=scan(w.output_dir))
         _expect("research ✓" in out, f"missing research badge: {out!r}")
         _expect("prd ✓" in out, f"missing prd badge: {out!r}")
         _expect("plan –" in out, f"missing plan – badge: {out!r}")
@@ -151,11 +150,10 @@ def case_manual_remove_deletes_entry():
 
 def case_eager_prune_removes_when_epic_landed():
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         eid = capture("x", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         decision = eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(decision is not None and decision.verdict == Verdict.REMOVE, "expected REMOVE")
@@ -165,11 +163,10 @@ def case_eager_prune_removes_when_epic_landed():
 
 def case_eager_prune_idempotent_on_already_gone():
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         decision = eager_prune(
             "00000000-0000-4000-8000-000000000000",
-            backlog_path=w.backlog, manifest_path=w.manifest,
+            backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(decision is None, "expected None for absent id (idempotent no-op)")
@@ -178,12 +175,11 @@ def case_eager_prune_idempotent_on_already_gone():
 
 def case_eager_prune_respects_kill_switch():
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         w.write_killswitch(auto_reconcile=False)
         eid = capture("x", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         decision = eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(decision is None, "kill switch must suppress eager prune")
@@ -192,12 +188,11 @@ def case_eager_prune_respects_kill_switch():
 
 def case_lazy_sweep_removes_landed_entries():
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         landed = capture("a", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         stays = capture("b", feature="auth", epic="Pending", source="user", path=w.backlog)
         decisions = lazy_sweep(
-            backlog_path=w.backlog, manifest_path=w.manifest,
+            backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(len(decisions) == 1, f"expected 1 removal, got {len(decisions)}")
@@ -208,15 +203,14 @@ def case_lazy_sweep_removes_landed_entries():
 
 def case_eager_then_sweep_no_double_remove():
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         eid = capture("x", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         decisions = lazy_sweep(
-            backlog_path=w.backlog, manifest_path=w.manifest,
+            backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(decisions == [], "second pass must be a no-op (idempotent)")
@@ -225,7 +219,6 @@ def case_eager_then_sweep_no_double_remove():
 def case_epic_renumber_across_replan_still_resolves():
     """Same epic NAME, different EPIC-N id (after re-/plan reorder) → still REMOVE."""
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         # Before re-/plan, epic was EPIC-7 'Session mgmt'.
         # After re-/plan, same name, now EPIC-1.
         w.write_plan("auth", [
@@ -233,7 +226,7 @@ def case_epic_renumber_across_replan_still_resolves():
         ])
         eid = capture("x", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         decision = eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(decision is not None and decision.verdict == Verdict.REMOVE,
@@ -243,34 +236,29 @@ def case_epic_renumber_across_replan_still_resolves():
 def case_cross_feature_epic_collision_stays_ambiguous():
     """Same epic NAME in 2 features → STAY_AMBIGUOUS, entry not removed."""
     with scaffold() as w:
-        w.write_manifest([
-            {"name": "auth", "artifacts": {"plan_json": True}},
-            {"name": "billing", "artifacts": {"plan_json": True}},
-        ])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Refresh tokens", "stories": _story()}])
         w.write_plan("billing", [{"id": "EPIC-1", "name": "Refresh tokens", "stories": _story()}])
         eid = capture("x", feature="auth", epic="Refresh tokens", source="user", path=w.backlog)
         decision = eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
-        _expect(decision is not None, "expected a decision object on real-shaped manifest")
+        _expect(decision is not None, "expected a decision object on two real plans")
         _expect(decision.verdict == Verdict.STAY_AMBIGUOUS, f"got {decision.verdict}")
         _expect(len(read_backlog(w.backlog)["entries"]) == 1, "entry must remain")
 
 
-def case_malformed_manifest_stays_doubt_no_crash():
+def case_malformed_plan_stays_doubt_no_crash():
     """A malformed plan.json shape → STAY_DOUBT (or NO_MATCH), never an exception."""
     with scaffold() as w:
         # Write a plan_json file that's invalid JSON.
         feat = w.root / "docs" / "shield" / "auth"
         feat.mkdir(parents=True)
         (feat / "plan.json").write_text("{ not json")
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         eid = capture("x", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         # Should NOT raise even with malformed plan.
         decision = eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         _expect(decision is not None, "expected a decision object on malformed plan")
@@ -330,13 +318,12 @@ def case_write_side_schema_refusal_leaves_store_unchanged():
 def case_no_stamping_plan_json_byte_unchanged_post_promotion():
     """F6: after eager prune, plan.json + story records are byte-unchanged."""
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         plan_path = w.root / "docs" / "shield" / "auth" / "plan.json"
         before = plan_path.read_bytes()
         eid = capture("x", feature="auth", epic="Session mgmt", source="user", path=w.backlog)
         eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         after = plan_path.read_bytes()
@@ -348,13 +335,12 @@ def case_ordering_seam_recovery_rehearsal():
     eager_prune, the log carries the full pre-remove entry — sufficient to
     recover by re-capturing."""
     with scaffold() as w:
-        w.write_manifest([{"name": "auth", "artifacts": {"plan_json": True}}])
         w.write_plan("auth", [{"id": "EPIC-1", "name": "Session mgmt", "stories": _story()}])
         eid = capture("rotate tokens", feature="auth", epic="Session mgmt",
                       source="user", path=w.backlog)
         original = next(e for e in read_backlog(w.backlog)["entries"] if e["id"] == eid)
         eager_prune(
-            eid, backlog_path=w.backlog, manifest_path=w.manifest,
+            eid, backlog_path=w.backlog, output_dir=w.output_dir,
             shield_json_path=w.shield_json, removed_log_path=w.removed_log,
         )
         records = [json.loads(l) for l in w.removed_log.read_text().splitlines()]
@@ -406,7 +392,7 @@ CASES = [
     case_eager_then_sweep_no_double_remove,
     case_epic_renumber_across_replan_still_resolves,
     case_cross_feature_epic_collision_stays_ambiguous,
-    case_malformed_manifest_stays_doubt_no_crash,
+    case_malformed_plan_stays_doubt_no_crash,
     case_concurrency_lost_update_refused,
     case_write_side_schema_refusal_leaves_store_unchanged,
     case_no_stamping_plan_json_byte_unchanged_post_promotion,

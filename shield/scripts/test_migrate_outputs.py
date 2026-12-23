@@ -5,7 +5,6 @@ Runnable: `cd shield/scripts && uv run --with pyyaml --with pytest pytest test_m
 """
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import sys
@@ -17,7 +16,7 @@ import pytest
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
 
-from migrate_outputs import apply_moves, build_manifest, derive_review_date, git_dirty_paths, map_legacy_path, plan_moves  # type: ignore[import-not-found]
+from migrate_outputs import apply_moves, derive_review_date, git_dirty_paths, map_legacy_path, plan_moves  # type: ignore[import-not-found]
 
 
 @pytest.mark.parametrize("old,new", [
@@ -283,47 +282,6 @@ def test_apply_then_plan_is_noop(tmp_path: Path) -> None:
     assert warnings2 == []
 
 
-def test_build_manifest_v2_structure(tmp_path: Path) -> None:
-    output_dir = tmp_path / "docs" / "shield"
-    feature = output_dir / "vpc-20260322"
-    _make_tree(feature, [
-        "research.md",
-        "plan.json",
-        "reviews/plan/2026-05-21/summary.md",
-        "reviews/plan/2026-05-21_2/summary.md",
-        "reviews/code/2026-05-22/summary.md",
-    ])
-
-    manifest = build_manifest(output_dir)
-
-    assert manifest["schema_version"] == "2.1"
-    assert len(manifest["features"]) == 1
-    feat = manifest["features"][0]
-    assert feat["name"] == "vpc-20260322"
-    assert feat["artifacts"]["research"] is True
-    assert feat["artifacts"]["plan_json"] is True
-    assert feat["artifacts"]["prd"] is False
-    assert feat["reviews"]["plan"] == {
-        "latest": "2026-05-21_2",
-        "count": 2,
-        "entries": [
-            {"date": "2026-05-21",
-             "path": "vpc-20260322/outputs/reviews/plan/2026-05-21/summary.html"},
-            {"date": "2026-05-21_2",
-             "path": "vpc-20260322/outputs/reviews/plan/2026-05-21_2/summary.html"},
-        ],
-    }
-    assert feat["reviews"]["code"] == {
-        "latest": "2026-05-22",
-        "count": 1,
-        "entries": [
-            {"date": "2026-05-22",
-             "path": "vpc-20260322/outputs/reviews/code/2026-05-22/summary.html"},
-        ],
-    }
-    assert "prd" not in feat["reviews"] or feat["reviews"]["prd"]["count"] == 0
-
-
 def test_cli_dry_run_does_not_move(tmp_path: Path) -> None:
     output_dir = tmp_path / "docs" / "shield"
     feature = output_dir / "vpc-20260322"
@@ -353,7 +311,7 @@ def test_plan_moves_reviews_subdir_no_warning(tmp_path: Path) -> None:
     assert warnings == [], f"Expected no warnings but got: {warnings}"
 
 
-def test_cli_apply_moves_and_writes_manifest(tmp_path: Path) -> None:
+def test_cli_apply_moves_without_writing_manifest(tmp_path: Path) -> None:
     output_dir = tmp_path / "docs" / "shield"
     feature = output_dir / "vpc-20260322"
     _make_tree(feature, ["research/1-claude-isolation/findings.md", "plan.json"])
@@ -365,9 +323,7 @@ def test_cli_apply_moves_and_writes_manifest(tmp_path: Path) -> None:
     )
     assert result.returncode == 0, result.stdout + result.stderr
     assert (feature / "research.md").exists()
-    assert (output_dir / "manifest.json").exists()
-    manifest = json.loads((output_dir / "manifest.json").read_text())
-    assert manifest["schema_version"] == "2.1"
+    assert not (output_dir / "manifest.json").exists()
 
 
 def test_plan_moves_returns_collision_resolutions(tmp_path: Path) -> None:

@@ -10,15 +10,6 @@
     "summary.html": "Review", "enhanced-prd.html": "Enhanced PRD",
     "enhanced-plan.html": "Enhanced Plan", "index.html": "Dashboard",
   };
-  // artifact key -> [label, path-within-feature, tag]
-  var ARTIFACTS = [
-    ["research", "Research", "outputs/research.html", "research"],
-    ["prd", "PRD", "outputs/prd.html", "prd"],
-    ["trd", "TRD", "outputs/trd.html", "trd"],
-    ["plan_md", "Plan", "outputs/plan.html", "plan"],
-    ["plan_arch_md", "Architecture", "outputs/plan-architecture.html", "arch"],
-    ["plan_json", "Sidecar JSON", "plan.json", "json"],
-  ];
 
   function titleize(file) {
     return file.replace(/\.html$/, "").replace(/[-_]/g, " ")
@@ -54,9 +45,9 @@
     features.forEach(function (f) {
       var fm = f.name.toLowerCase().indexOf(q) !== -1;
       var docs = [];
-      ARTIFACTS.forEach(function (a) {
-        if (f.artifacts && f.artifacts[a[0]] && (!q || fm || a[1].toLowerCase().indexOf(q) !== -1)) {
-          docs.push({ label: a[1], href: root + f.name + "/" + a[2], tag: a[3] });
+      (f.pages || []).forEach(function (p) {
+        if (!q || fm || p.label.toLowerCase().indexOf(q) !== -1) {
+          docs.push({ label: p.label, href: root + p.href, tag: p.tag });
         }
       });
       var reviews = [];

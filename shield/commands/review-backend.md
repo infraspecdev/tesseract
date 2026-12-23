@@ -5,8 +5,6 @@ args: "[path or scope] [--full]"
 outputs:
   - review_summary    # review_type=code
   - review_detailed   # review_type=code, agent=backend-engineer (+ any specialists dispatched)
-  - review_summary_html
-  - review_detailed_html
 ---
 
 # Review Backend
@@ -54,10 +52,8 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
 4. Per-agent detailed findings written to `{review_dir}/detailed/<agent>.md` (i.e. `{review_detailed}` with the dispatched subagent's slug)
 5. Applied fixes logged to `{review_dir}/changes.md` (side-artifact)
 6. **Write `{review_summary}`, per-agent `{review_detailed}`, and the changes log to the paths above**
-7. Render `{review_summary_html}` and `{review_detailed_html}` (per agent) under `{output_dir}/{feature}/outputs/reviews/code/{date}{_counter}/`
-8. After writing, update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`
-9. Present to user with options: apply all, select specific, skip, post to PM
-10. Apply selected fixes
+7. Present to user with options: apply all, select specific, skip, post to PM
+8. Apply selected fixes
 
 ## Relationship to /review
 

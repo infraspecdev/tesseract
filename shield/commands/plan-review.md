@@ -6,9 +6,6 @@ outputs:
   - review_summary    # review_type=plan
   - review_enhanced   # review_type=plan
   - review_detailed   # review_type=plan, multiple agents
-  - review_summary_html
-  - review_enhanced_html
-  - review_detailed_html
 ---
 
 # Plan Review
@@ -28,9 +25,6 @@ This command writes the following registry-tracked paths (see `shield/schema/out
 | `review_summary` | `{review_dir}/summary.md` |
 | `review_enhanced` | `{review_dir}/enhanced-plan.md` |
 | `review_detailed` (per agent) | `{review_dir}/detailed/{agent}.md` |
-| `review_summary_html` | `{output_dir}/{feature}/outputs/reviews/plan/{date}{_counter}/summary.html` |
-| `review_enhanced_html` | `{output_dir}/{feature}/outputs/reviews/plan/{date}{_counter}/enhanced-plan.html` |
-| `review_detailed_html` | `{output_dir}/{feature}/outputs/reviews/plan/{date}{_counter}/detailed/{agent}.html` |
 
 Each reviewer subagent dispatched by this command writes its own `{review_detailed}` entry (with `agent` set to that subagent's slug); the subagents declare `review_detailed` in their own `outputs:`.
 
@@ -73,7 +67,5 @@ Replace `{project_root}` with the absolute path to the directory containing `.sh
    - Parse grades, calculate scores
    - Classify recommendations (P0/P1/P2)
    - **Write `{review_summary}`, per-agent `{review_detailed}`, and `{review_enhanced}` under `{review_dir}` per the paths above**
-4. Render HTML — produce `{review_summary_html}`, `{review_enhanced_html}`, and one `{review_detailed_html}` per agent under `{output_dir}/{feature}/outputs/reviews/plan/{date}{_counter}/`
-5. After writing, update `{output_dir}/manifest.json` with the new review entry and regenerate `{output_dir}/index.html`
-6. Present results with options: apply as-is, apply with edits, skip
-7. Offer next steps: `/pm-sync`, `/implement`
+4. Present results with options: apply as-is, apply with edits, skip
+5. Offer next steps: `/pm-sync`, `/implement`

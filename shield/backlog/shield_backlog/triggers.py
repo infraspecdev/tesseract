@@ -7,6 +7,7 @@ paths; manual `remove()` continues to work.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -19,11 +20,15 @@ from shield_backlog.store import (
     remove,
 )
 
+# shield_index is a plain script module shared with the renderer.
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
+from shield_index import scan  # noqa: E402
+
 
 # ----- helpers (defaults derived from the repo root) ----------------------
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
-DEFAULT_MANIFEST = _REPO_ROOT / "docs" / "shield" / "manifest.json"
+DEFAULT_OUTPUT_DIR = _REPO_ROOT / "docs" / "shield"
 DEFAULT_SHIELD_JSON = _REPO_ROOT / ".shield.json"
 
 
@@ -39,22 +44,10 @@ def kill_switch_enabled(shield_json_path: Path | None = None) -> bool:
     return bool((cfg.get("backlog") or {}).get("auto_reconcile", True))
 
 
-def load_manifest(path: Path | None = None) -> dict[str, Any] | None:
-    p = Path(path) if path else DEFAULT_MANIFEST
-    if not p.exists():
-        return None
-    try:
-        return json.loads(p.read_text())
-    except json.JSONDecodeError:
-        return None
-
-
-def load_plans(manifest: dict[str, Any] | None, output_dir: Path) -> dict[str, dict[str, Any]]:
+def load_plans(index: dict[str, Any], output_dir: Path) -> dict[str, dict[str, Any]]:
     """Build {feature-slug → parsed plan.json} for features with plan_json=True."""
     plans: dict[str, dict[str, Any]] = {}
-    if not isinstance(manifest, dict):
-        return plans
-    for feat in manifest.get("features") or []:
+    for feat in index.get("features") or []:
         if not isinstance(feat, dict):
             continue
         if not (feat.get("artifacts") or {}).get("plan_json"):
@@ -75,7 +68,7 @@ def eager_prune(
     entry_id: str,
     *,
     backlog_path: Path | None = None,
-    manifest_path: Path | None = None,
+    output_dir: Path | None = None,
     shield_json_path: Path | None = None,
     removed_log_path: Path | None = None,
 ) -> RemovalDecision | None:
@@ -88,16 +81,16 @@ def eager_prune(
         return None
 
     bpath = Path(backlog_path) if backlog_path else DEFAULT_BACKLOG_PATH
-    mpath = Path(manifest_path) if manifest_path else DEFAULT_MANIFEST
+    out = Path(output_dir) if output_dir else DEFAULT_OUTPUT_DIR
 
     doc = read_backlog(bpath)
     entry = next((e for e in doc.get("entries") or [] if e.get("id") == entry_id), None)
     if entry is None:
         return None  # idempotent
 
-    manifest = load_manifest(mpath)
-    plans = load_plans(manifest, output_dir=mpath.parent)
-    decision = reconcile(entry, manifest=manifest or {}, plans=plans)
+    index = scan(out)
+    plans = load_plans(index, output_dir=out)
+    decision = reconcile(entry, manifest=index, plans=plans)
 
     if decision.verdict != Verdict.REMOVE:
         return decision  # caller sees the rationale; entry stays
@@ -118,7 +111,7 @@ def eager_prune(
 def lazy_sweep(
     *,
     backlog_path: Path | None = None,
-    manifest_path: Path | None = None,
+    output_dir: Path | None = None,
     shield_json_path: Path | None = None,
     removed_log_path: Path | None = None,
 ) -> list[RemovalDecision]:
@@ -129,16 +122,16 @@ def lazy_sweep(
         return []
 
     bpath = Path(backlog_path) if backlog_path else DEFAULT_BACKLOG_PATH
-    mpath = Path(manifest_path) if manifest_path else DEFAULT_MANIFEST
+    out = Path(output_dir) if output_dir else DEFAULT_OUTPUT_DIR
     log_path = Path(removed_log_path) if removed_log_path else DEFAULT_REMOVED_LOG
 
     doc = read_backlog(bpath)
-    manifest = load_manifest(mpath)
-    plans = load_plans(manifest, output_dir=mpath.parent)
+    index = scan(out)
+    plans = load_plans(index, output_dir=out)
 
     removed_decisions: list[RemovalDecision] = []
     for entry in list(doc.get("entries") or []):
-        decision = reconcile(entry, manifest=manifest or {}, plans=plans)
+        decision = reconcile(entry, manifest=index, plans=plans)
         if decision.verdict != Verdict.REMOVE:
             continue
         try:

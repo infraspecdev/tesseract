@@ -48,13 +48,22 @@ const MANIFEST = {
   features: [
     {
       name: "backlog",
-      artifacts: { prd: true, trd: true, plan_md: true, plan_json: true },
+      pages: [
+        { label: "PRD", href: "backlog/outputs/prd.html", tag: "prd" },
+        { label: "TRD", href: "backlog/outputs/trd.html", tag: "trd" },
+        { label: "Plan", href: "backlog/outputs/plan.html", tag: "plan" },
+        { label: "Sidecar JSON", href: "backlog/plan.json", tag: "json" },
+      ],
       reviews: {
         prd: { entries: [{ date: "2026-05-27", path: "backlog/outputs/reviews/prd/2026-05-27/summary.html" }] },
         plan: { entries: [{ date: "2026-05-29", path: "backlog/outputs/reviews/plan/2026-05-29/summary.html" }] },
       },
     },
-    { name: "research-only", artifacts: { research: true }, reviews: {} },
+    {
+      name: "research-only",
+      pages: [{ label: "Research", href: "research-only/outputs/research.html", tag: "research" }],
+      reviews: {},
+    },
   ],
 };
 
@@ -69,6 +78,14 @@ test("filterFeatures: plan_json href resolves to <feature>/plan.json (regression
   const r = filterFeatures(MANIFEST, "", "../../");
   assert.equal(r[0].docs.find((d) => d.tag === "json").href, "../../backlog/plan.json");
   assert.equal(r[0].docs.find((d) => d.tag === "prd").href, "../../backlog/outputs/prd.html");
+});
+
+test("filterFeatures: every page the renderer lists is linked, LLDs included", () => {
+  const m = { features: [{ name: "f", reviews: {}, pages: [
+    { label: "LLD: store", href: "f/outputs/lld-store.html", tag: "lld" }] }] };
+  assert.deepEqual(filterFeatures(m, "", "../../")[0].docs, [
+    { label: "LLD: store", href: "../../f/outputs/lld-store.html", tag: "lld" },
+  ]);
 });
 
 test("filterFeatures: query 'plan' keeps only plan docs + plan reviews", () => {

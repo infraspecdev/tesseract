@@ -2,13 +2,21 @@
 name: render
 description: Build the browsable Shield HTML site locally from committed Markdown
 args: "[output dir — optional, defaults to docs/shield]"
+outputs:
+  - prd_html
+  - plan_html
+  - plan_trd_html
+  - review_summary_html
+  - review_enhanced_html
+  - review_detailed_html
 ---
 
 # Render Shield Output
 
 Shield commits Markdown + JSON sidecars only. HTML (per-artifact pages and the
 browsable dashboard) is a **local build artifact** — gitignored and regenerated
-on demand. Run this command to (re)build the site, then open the HTML locally.
+on demand. This is the only command that builds HTML; no other skill or command
+renders. Run it to (re)build the site, then open the HTML locally.
 
 ## Usage
 
@@ -17,8 +25,9 @@ on demand. Run this command to (re)build the site, then open the HTML locally.
 
 ## Behavior
 
-1. Run the build script, which renders every source `.md` to its
-   `outputs/*.html` and then writes the dashboard (`index.html`) and shared
+1. Run the build script. It scans the feature folders for documents, LLDs and
+   reviews, so no index file is needed. Older numbered folders are read in
+   place. It renders each `.md` to its `outputs/*.html` and then writes the dashboard (`index.html`) and shared
    assets (`manifest.js`, CSS, nav JS):
 
    ```bash
