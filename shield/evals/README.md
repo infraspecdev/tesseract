@@ -52,7 +52,7 @@ For skill-behavior tests. Each eval is a markdown file with Setup + Prompt + Suc
 # Single eval
 ./shield/evals/run-eval.sh prd-docs/01-terminologies-autofill
 
-# All evals in a folder
+# All evals in a folder (skips README.md and RED-GREEN*.md)
 ./shield/evals/run-eval.sh prd-docs
 
 # Test the working-copy plugin instead of the installed release
@@ -159,7 +159,7 @@ These run the real `/review` with live subagent dispatch, so they are slow (~10â
 | # | Name | Measures |
 |---|---|---|
 | 01 | serve | `/shield serve` starts the viewer for a folder, reports its address, serves the project's features, and writes no files |
-| 02 | render-points-to-serve | `/shield render` points to `/shield serve`, builds no HTML, and leaves old generated HTML alone |
+| 02 | render-points-to-serve | `/shield render` points to `/shield serve`, builds no HTML, and says to keep HTML without Shield's marker |
 
 ### Index â€” init
 

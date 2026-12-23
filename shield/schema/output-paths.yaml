@@ -68,8 +68,9 @@ derived:
   - review_dir          # parent dir for review runs
   - review_outputs_dir  # parent dir for rendered review HTML
   - global_outputs_dir  # top-level rendered output dir
-  - global_index_html   # top-level dashboard, built by /shield render
-  - prd_html            # this and the *_html entries below: no command builds them since /shield serve replaced /shield render
+  # No command builds the *_html paths since /shield serve replaced /shield render.
+  - global_index_html   # top-level dashboard
+  - prd_html
   - plan_html
   - plan_trd_html
   - review_summary_html

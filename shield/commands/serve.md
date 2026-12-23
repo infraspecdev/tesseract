@@ -44,10 +44,12 @@ code. If the user put quotes around the whole path, drop them. Replace a leading
 
    With a folder, add it at the end as one argument in single quotes. Write each
    `'` inside it as `'\''`. For example, `team's docs` becomes `'team'\''s docs'`.
-   Never paste the raw text into the command.
+   If it starts with `-`, put `./` in front, or it is read as an option. Never
+   paste the raw text into the command.
 
-3. Read the first two lines of its output. The first start can take a few
-   seconds, or longer if `uv` has to download Python.
+3. Wait for the output line that starts with `Shield viewer:`, then read the
+   line after it. `uv` can print download messages first, and a first start that
+   downloads Python takes longer.
 
    | Output | Tell the user |
    |---|---|
