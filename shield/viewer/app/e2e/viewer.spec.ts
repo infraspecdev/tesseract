@@ -168,8 +168,12 @@ test("no request leaves 127.0.0.1 and the console has no CSP errors", async ({ c
   await visit("/", "All features");
   await visit("/feature/backlog-20260527", "Overview");
   await visit("/feature/backlog-20260527/plan", "Plan");
+  // Mermaid is large, so it is loaded only for a document with a diagram.
+  const scripts = () => new Set(requests.filter((url) => url.endsWith(".js")));
+  expect(scripts().size).toBe(2);
   await visit(TRD, "TRD — Shield Backlog");
   await allDrawn(page);
+  expect([...scripts()].join("\n")).toContain("/mermaid");
   await visit(LONG, /TRD/);
   await allDrawn(page);
   await visit(`/doc/${BACKLOG}/reviews/prd/2026-05-27/enhanced-prd.md`, /PRD/);
