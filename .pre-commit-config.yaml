@@ -3,8 +3,11 @@ repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v4.6.0
     hooks:
+      # Not the viewer's build: it has to stay exactly as it was built.
       - id: trailing-whitespace
+        exclude: '^shield/viewer/dist/'
       - id: end-of-file-fixer
+        exclude: '^shield/viewer/dist/'
       - id: check-yaml
       - id: check-json
       - id: check-shebang-scripts-are-executable
@@ -133,4 +136,29 @@ repos:
         entry: bash -c 'cd shield/scripts && uv run --quiet --with pytest pytest test_validate_mermaid.py test_mermaid_authoring_wiring.py'
         language: system
         files: '^(shield/scripts/(validate_mermaid|test_validate_mermaid|test_mermaid_authoring_wiring)\.py|shield/skills/general/(mermaid-authoring\.md|lld-docs/SKILL\.md|prd-docs/SKILL\.md|plan-docs/SKILL\.md)|shield/agents/architect\.md|shield/templates/shell\.html)$'
+        pass_filenames: false
+
+      # ── 11. viewer server tests ──────────────────────────────────────────
+      - id: shield-viewer-server-tests
+        name: shield viewer server pytest
+        entry: bash -c 'cd shield/viewer/server && uv run --quiet --no-project --python ">=3.11" --with pytest pytest -q'
+        language: system
+        files: '^shield/viewer/server/'
+        pass_filenames: false
+
+      # ── 12. viewer app tests and build ───────────────────────────────────
+      # These need Node, so they run only when the app itself changes. The browser
+      # tests run in CI.
+      - id: shield-viewer-app-tests
+        name: shield viewer app tests
+        entry: bash -c 'cd shield/viewer/app && if [ ! -d node_modules ]; then echo "The viewer app has no node_modules. Run npm ci in shield/viewer/app."; exit 1; fi && npm test'
+        language: system
+        files: '^shield/viewer/app/'
+        pass_filenames: false
+
+      - id: shield-viewer-dist
+        name: shield viewer build is current
+        entry: bash shield/viewer/app/scripts/check-dist.sh
+        language: system
+        files: '^shield/viewer/app/'
         pass_filenames: false

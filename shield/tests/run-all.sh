@@ -433,6 +433,16 @@ else
 fi
 echo ""
 
+# --- 19. Viewer Server ---
+echo "19. Viewer Server"
+if command -v uv &>/dev/null; then
+  run_test_verbose "viewer server tests pass" bash -c \
+    "cd '$SHIELD_ROOT/viewer/server' && uv run --no-project --python '>=3.11' --with pytest pytest -q 2>&1"
+else
+  echo "  ⚠ uv not installed, skipping viewer server tests"
+fi
+echo ""
+
 # --- Summary ---
 echo "==========================="
 TOTAL=$((PASS + FAIL))
