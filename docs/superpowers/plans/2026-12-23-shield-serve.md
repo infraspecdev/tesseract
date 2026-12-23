@@ -14,7 +14,10 @@
 
 ## Global Constraints
 
-- The server uses the Python standard library only and starts with `uv run --no-project`. pytest is a test-only dependency (`uv run --with pytest`).
+- The server uses the Python standard library only. pytest is a test-only dependency (`uv run --with pytest`).
+- The server starts with `uv run --no-project --python ">=3.11"`.
+  - **Why `--no-project`:** without it, `uv` treats the viewer as part of any Python project it is started in. It could write `.venv` and `uv.lock` there, install that project's dependencies first, or fail because of that project's `pyproject.toml`.
+  - **Why `--python ">=3.11"`:** `--no-project` also ignores the project's Python setting, so the minimum version has to be stated. `uv` finds or downloads one that fits.
 - The server listens on `127.0.0.1` only, answers GET and HEAD only, and never writes to the project.
 - Default port 4747. If something else has it, use the next free port.
 - Users never need Node. Nothing is loaded from a CDN or any other host at runtime.
@@ -270,6 +273,10 @@ def test_other_viewer_install_is_not_reused(): ...            # health returns a
 def test_port_taken_by_something_else_uses_next_port(): ...   # including one that accepts and never answers; under 3 s
 def test_missing_folder_still_starts(): ...
 def test_sigterm_exits_cleanly(): ...
+def test_running_inside_a_python_project_leaves_it_unchanged(): ...
+    # cwd has a pyproject.toml with requires-python ">=3.11" and a dependency that does not exist.
+    # Start with the exact command from Global Constraints: it serves, no .venv or uv.lock
+    # appears, and every file hash is the same. This is why --no-project is there.
 ```
 
 - [ ] **Step 2: Run.** Expected: FAIL, `ModuleNotFoundError: watch`.
@@ -384,6 +391,17 @@ Link rules:
 | Any other scheme | Plain text |
 
 - [ ] **Step 1: Generate the anchor fixture** by running the headings below through `shield/scripts/render-markdown.py` and saving `[{level, text, id}]`: `Plain title`, `§7 High-Level Design {#high-level-design}`, `Repeat`, `Repeat`, `` `code` and *emphasis* ``, `A & B / C`, `Résumé 日本語`, `???`, `snake_case-name`, `Trailing comment <!-- x -->`.
+
+  **Why these headings:** the old site makes heading addresses in Python and the viewer makes them in TypeScript. If the two differ, saved links to sections break. The old renderer's answers are saved once, and the viewer must give the same ones. Each heading covers a case that is easy to get wrong:
+  - `Plain title`: the ordinary case.
+  - `§7 … {#high-level-design}`: an explicit anchor, whose old address becomes an alias.
+  - `Repeat` twice: the second gets `-1`.
+  - `` `code` and *emphasis* ``: formatting is dropped but its text is kept.
+  - `A & B / C`: symbols are dropped but the spaces around them still count.
+  - `Résumé 日本語`: accented and non-English letters are kept.
+  - `???`: nothing usable is left, so there is no address.
+  - `snake_case-name`: underscores and hyphens are kept.
+  - `Trailing comment <!-- x -->`: the comment is left out. Do not trim the text first, because the old code does not.
 - [ ] **Step 2: Write the tests**
 
 ```tsx
@@ -545,7 +563,7 @@ test("home and plan work by keyboard and do not scroll sideways at 390 px")
 
 Follow `.claude/skills/updating-plugin-assets/SKILL.md`.
 
-- `serve.md` runs `uv run --no-project "$CLAUDE_PLUGIN_ROOT/viewer/server/serve.py" "$ARGUMENTS"` as a background command, dropping the argument when empty. It reads the first two lines of output and reports the URL. It says the viewer runs until it is stopped or the session ends, does not open a browser, and gives the `uv` install line if `uv` is missing. Frontmatter: `outputs: []`.
+- `serve.md` runs `uv run --no-project --python ">=3.11" "$CLAUDE_PLUGIN_ROOT/viewer/server/serve.py" "$ARGUMENTS"` as a background command, dropping the argument when empty. It reads the first two lines of output and reports the URL. It says the viewer runs until it is stopped or the session ends, does not open a browser, and gives the `uv` install line if `uv` is missing. Frontmatter: `outputs: []`.
 - `render.md` runs nothing. It says `/shield serve` replaced it, offers to start that, and mentions that old generated HTML can be deleted. Frontmatter: `outputs: []`.
 
 - [ ] **Step 1: Write the two evals.**

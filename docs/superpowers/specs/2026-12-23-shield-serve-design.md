@@ -147,6 +147,8 @@ docs/lld/    ─┴─▶ Python server ──JSON + events──▶ React app i
 
 - Python standard library only, run through `uv`. No packages to download, so it
   starts quickly and works offline.
+- It is started with `--no-project`, so `uv` ignores the project it is run in and never
+  writes a `.venv` or `uv.lock` there. The command states the minimum Python, 3.11.
 - `shield_index.scan()` stays the only code that knows the feature layout. "Other"
   files are found by the viewer, so `/backlog` results do not change.
 - Read-only: it accepts GET and HEAD, and never writes to the project.
