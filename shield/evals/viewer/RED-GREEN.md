@@ -98,9 +98,9 @@ The results above are from the final prompt.
 
 ## Comparison with the old site
 
-Run on 2026-12-23, before the old renderer was deleted. The old site was built by
-the real renderer from a copy of this repository, and its HTML was read. Then each
-page was opened in the viewer, in Chrome.
+Run on 2026-12-23 on commit `40f1b36`, before the old renderer was deleted. The real
+renderer built the old site from a copy of this repository, and its HTML was read. Then
+each document was opened in the viewer, in Chrome.
 
 ```bash
 cd shield/viewer/app
@@ -108,38 +108,92 @@ COMPARE_OLD_SITE=1 npx playwright test compare   # about 1.5 minutes
 ```
 
 ```
-Compared: {"pages":64,"headings":646,"contents":530,"links":244,"dead":4,"nowLands":56,
-           "menu":25,"images":0,"diagrams":15,"words":66889}
-  ✓  the viewer loses nothing that the old site showed
+Compared: {"pages":65,"htmlPages":1,"headings":650,"contents":530,"links":244,"dead":4,
+           "nowLands":56,"menu":25,"images":0,"diagrams":15,"codeBlocks":23,"words":67942}
+  ✓  the viewer loses only what is accepted above
 ```
 
-| Compared | `docs/shield` | `python-api` example | Result |
-|---|---|---|---|
-| Pages | 55 | 9 | All open, and all are reachable by links from the home page |
-| Headings, levels 1 to 4 | 568 | 78 | Same text, level and order. Every old id leads to its heading |
-| Entries in "Contents" | 461 | 69 | Same |
-| Links in the text | 244 | 0 | All that worked still work, but for one exception |
-| Links of the dashboard and its menu | 22 | 3 | All reachable, and all open |
-| Diagrams | 15 | 0 | All drawn |
-| Words | 63,934 | 2,955 | Same words in the same order, without `{#id}` |
+| Compared | Number | Result |
+|---|---|---|
+| Pages made from Markdown | 64: 55 in `docs/shield`, 9 in the `python-api` example | All open, and links lead to all of them from the home page |
+| HTML-only plan, in the example | 1 | Same headings and text as the original file, in its frame |
+| Headings, levels 1 to 4 | 650 | Same text, level and order. Every old id leads to its heading |
+| Entries in "Contents" | 530 | Same |
+| Links in the text | 244 | All that worked still work, but for the accepted losses |
+| Links of the dashboard and its menu | 25 | All lead somewhere that opens. Those to `plan.json` lead to the stories |
+| Diagrams | 15 | All drawn |
+| Code blocks | 23 | Same text, line breaks and indentation |
+| Words | 67,942 | Same words in the same order, without `{#id}` |
 
-The number of lists, tables, cells, code blocks and so on in each page was compared too.
-No page was left out.
+The number of paragraphs, lists, tables, cells, line breaks and so on in each document is
+the same too.
 
-**Links in detail:** 95 lead to other sites and were compared by address, not opened.
-4 were already dead. 57 named a place in a Markdown file, which the old site opened as
-bare text at the top. 56 of those now go to the place. The other one names an
-id that its document does not have.
+One page has no counterpart to compare word for word: the dashboard, `index.html`. It is
+covered by its links, above, and by the list of what it showed, below.
 
-**Exceptions:**
+### Links
 
-- `docs/shield/devcontainer-implement-20260518/research.md`: 60 links, not 52.
-  Eight bare web addresses are links now.
-- `docs/shield/skill-change-amplification-20260617/plan.md`: its link to
-  `docs/adr/0002-reduce-skill-change-amplification.md` no longer opens. The browser
-  opened the bare file from the disk. The viewer shows only files in the docs folders.
+95 of the 244 lead to other sites and were compared by address, not opened. 57 named a
+place in a Markdown file, which the old site opened as bare text at the top. 56 of those
+now go to the place.
 
-**It can fail.** Each was tried in a separate copy of the repository:
+These five did not work on the old site and do not work now:
+
+| In | Link |
+|---|---|
+| `backlog-20260527/reviews/plan/2026-05-27/enhanced-plan.md` | `prd.md` in the same folder: no such file |
+| The same document | `trd.md` in the same folder: no such file |
+| `skill-change-amplification-20260617/reviews/plan/2026-06-17/summary.md` | `docs/shield/adr/0002-reduce-skill-change-amplification.md`: no such file |
+| `enhanced-plan.md` in the same folder | The same missing file |
+| `plan-trd-refactor-20260524/reviews/plan/2026-05-25/enhanced-plan.md` | `plan.md#epic-1-s1--…--prioritynbsphigh`: opens the document, which has no such id |
+
+### Accepted losses
+
+- **The raw `plan.json`.** The dashboard linked to the file itself, for
+  `backlog-20260527`, `plan-trd-refactor-20260524`, `pm-restructure-v0-20260521` and
+  `skill-change-amplification-20260617`. Those links now lead to the stories made from it.
+  The viewer shows the raw file only at its typed address, `/doc/…/plan.json`.
+- **Files outside the docs folders.** The browser opened them from the disk. The viewer
+  shows only the docs folders, so that a link cannot expose anything else. It affects one
+  link: `skill-change-amplification-20260617/plan.md` to
+  `docs/adr/0002-reduce-skill-change-amplification.md`.
+- **"Last changed" on the dashboard.** The design leaves it out, because file times reset
+  on a fresh clone. The viewer shows when the feature was started.
+- **One more click from home to a document.** The dashboard linked to every document. The
+  viewer's home page links to each feature, which lists its documents.
+- **Printing an HTML-only plan.** Only the part visible in its frame prints: 1 page of 5 for
+  the example.
+
+One other difference is accepted and is not a loss. In
+`devcontainer-implement-20260518/research.md`, eight bare web addresses are links now.
+
+### Gaps that were found and closed
+
+| Gap | Outcome |
+|---|---|
+| Printing included the sidebar and an empty column. The backlog TRD took 18 pages, and 13 on the old site | `f7fd4b5`: only the document prints. It takes 11 pages |
+| No way to find a feature or document by name | `1fc4c5e`: search also finds features, documents and review files by name |
+| Cmd+K and Ctrl+K did nothing | `05ac2a8`: they go to the search box, and Escape goes back |
+| `~5 min~` could be struck through | `40f1b36`: single tildes show as written |
+
+### What the dashboard and the page frame showed
+
+| Old | Viewer |
+|---|---|
+| A card for each feature, with its folder name | A row for each feature, with a title made from it |
+| Research, PRD and Plan: done or not | The same, and TRD |
+| Implement: done if there is a code review | Build: from the stories' status and code reviews |
+| Links to every document | On the feature's page |
+| Date last changed | Not shown: see above |
+| Message when there are no features | The same |
+| Breadcrumb | The feature's title and steps, with the current one marked. For a review, the list of runs |
+| "Features" menu with a filter | Sidebar for features, search for names |
+| Contents | Beside the text. Behind a button on narrow screens and review documents |
+| "Generated by Shield" and a subtitle | Not shown |
+
+### It can fail
+
+Each was tried in a separate copy of the repository:
 
 | Broken on purpose | Reported |
 |---|---|
@@ -147,6 +201,11 @@ id that its document does not have.
 | No aliases for old heading ids | 76 lost ids, in 4 documents |
 | Quotes and last table cells hidden by CSS | The missing words and links |
 | An exception that matches nothing | The exception |
+| The HTML-only plan emptied | Its headings, elements and text |
+| A `plan.json` that is not valid JSON | The plan page shows no stories |
+| A code block joined onto one line | The block, and its first line that differs |
+| A code block without its indentation | The same |
+| CSS that joins the lines of code | 21 of the 23 blocks |
 
 **Not covered.** These documents have no images and no front matter, so neither was
 compared.

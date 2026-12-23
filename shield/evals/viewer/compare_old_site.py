@@ -28,6 +28,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(REPO / "shield" / "scripts"))
 
 from rerender_all import rerender_all  # noqa: E402
+from shield_index import scan  # noqa: E402
 from site_pages import render_jobs  # noqa: E402
 from write_shield_assets import write_assets  # noqa: E402
 
@@ -85,6 +86,16 @@ def text_of(node) -> str:
     return f" {inner} " if node.tag in BLOCKS else inner
 
 
+def code_of(pre) -> str:
+    """The text of a <pre> exactly as written, but for white space at its end."""
+    def raw(node) -> str:
+        if not is_element(node):
+            return ""
+        inner = (node.text or "") + "".join(raw(child) + (child.tail or "") for child in node)
+        return "\n" if node.tag == "br" else inner
+    return raw(pre).rstrip()
+
+
 def parse(page: Path):
     return html5lib.parse(page.read_text(encoding="utf-8"), namespaceHTMLElements=False)
 
@@ -107,6 +118,10 @@ class Site:
         write_assets(self.docs)
         self.source_of = {html.resolve(): md.resolve() for md, html, _ in jobs}
         self.trees = {html: parse(html) for html in self.source_of}
+        # Documents that are HTML themselves. The site linked to them as they are.
+        self.originals = [self.docs / doc["path"] for feature in scan(self.docs)["features"]
+                          for doc in feature["documents"] if doc["format"] == "html"]
+        self.trees |= {html.resolve(): parse(html) for html in self.originals}
 
     def path(self, file: Path) -> str:
         """As the viewer names it. A file outside the project starts with ../"""
@@ -124,18 +139,19 @@ class Site:
         opens = file.is_file() and file.is_relative_to(self.repository)
         ids = ids_of(self.trees[file]) if file in self.trees else set()
         return {"kind": "page", "href": href, "path": self.path(self.source_of.get(file, file)),
-                "hash": hash_, "opens": opens, "lands": opens and (not hash_ or hash_ in ids),
-                "isFolder": file.is_dir()}
+                "hash": hash_, "opens": opens, "lands": opens and (not hash_ or hash_ in ids)}
 
     def page(self, html: Path) -> dict:
         body = self.trees[html].find("body")
-        main = body.find(".//main")
+        source = self.source_of.get(html)
+        main = body.find(".//main") if source else body
         contents = [e for e in main.iter("nav") if is_contents(e)]
         in_contents = {id(e) for nav in contents for e in nav.iter()}
         elements = [e for e in main.iter() if is_element(e) and id(e) not in in_contents]
         links = [e for e in elements if e.tag == "a" and e.get("href") is not None]
         return {
-            "source": self.path(self.source_of[html]),
+            "source": self.path(source or html),
+            "format": "md" if source else "html",
             "headings": [{"level": int(e.tag[1]), "text": squash(text_of(e)), "id": e.get("id") or ""}
                          for e in elements if e.tag in HEADINGS],
             "contents": [{"text": squash(text_of(a)), "id": unquote(a.get("href")[1:])}
@@ -145,6 +161,7 @@ class Site:
                        for e in elements if e.tag == "img"],
             "diagrams": sum(map(is_diagram, elements)),
             "shapes": Counter(SAME.get(e.tag, e.tag) for e in elements if not is_diagram(e)),
+            "code": [code_of(e) for e in elements if e.tag == "pre" and not is_diagram(e)],
             "text": squash(text_of(main)),
         }
 
@@ -177,7 +194,7 @@ def main() -> int:
     for project in PROJECTS:
         site = Site(work / "old", project)
         corpora.append({"project": project, "menu": site.menu(),
-                        "pages": [site.page(html) for html in site.source_of]})
+                        "pages": [site.page(html) for html in site.trees]})
     (work / "pages.json").write_text(json.dumps(corpora, indent=1), encoding="utf-8")
     return 0
 

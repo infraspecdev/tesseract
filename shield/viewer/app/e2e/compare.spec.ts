@@ -14,13 +14,40 @@ import { REPO, start } from "./viewer";
  * It takes a minute and a half, so it is not one of the usual browser tests:
  *   COMPARE_OLD_SITE=1 npx playwright test compare */
 
-/** Differences that are not a loss. Each must still be there, or the run fails. */
+/** What the comparison reports and is accepted. Each must still be reported, or the run
+ * fails. The same list is in shield/evals/viewer/RED-GREEN.md. */
 interface Exception {
   page: string;
   item: string;
   reason: string;
 }
+const NEVER_WORKED = "It did not work on the old site either.";
+const BACKLOG_PLAN_REVIEW = "docs/shield/backlog-20260527/reviews/plan/2026-05-27";
+const SKILL_REVIEW = "docs/shield/skill-change-amplification-20260617/reviews/plan/2026-06-17";
+const REFACTOR = "docs/shield/plan-trd-refactor-20260524";
 const EXCEPTIONS: Exception[] = [
+  ...["backlog-20260527", "plan-trd-refactor-20260524", "pm-restructure-v0-20260521",
+    "skill-change-amplification-20260617"].map((feature) => ({
+    page: `docs/shield/${feature}/plan.json`,
+    item: "no link leads to the raw file",
+    reason: "A loss. Links to it lead to the feature's stories instead.",
+  })),
+  ...["prd.md", "trd.md"].map((name) => ({
+    page: `${BACKLOG_PLAN_REVIEW}/enhanced-plan.md`,
+    item: `link was already dead: /doc/${BACKLOG_PLAN_REVIEW}/${name}`,
+    reason: NEVER_WORKED,
+  })),
+  ...["summary.md", "enhanced-plan.md"].map((name) => ({
+    page: `${SKILL_REVIEW}/${name}`,
+    item: "link was already dead: /doc/docs/shield/adr/0002-reduce-skill-change-amplification.md",
+    reason: NEVER_WORKED,
+  })),
+  {
+    page: `${REFACTOR}/reviews/plan/2026-05-25/enhanced-plan.md`,
+    item: `link still opens only the document, not the place: /doc/${REFACTOR}/plan.md#epic-1-s1--author-the-`
+      + "canonical-14-section-trd-template-with-domain-aware-prompting--prioritynbsphigh",
+    reason: NEVER_WORKED,
+  },
   {
     page: "docs/shield/devcontainer-implement-20260518/research.md",
     item: "<a>: 52 before, 60 now",
@@ -47,7 +74,10 @@ interface Target {
   lands?: boolean;
 }
 interface OldPage {
+  /** The document's path from the project root. */
   source: string;
+  /** An "html" document is one that Shield did not make from Markdown. */
+  format: "md" | "html";
   headings: { level: number; text: string; id: string }[];
   contents: { text: string; id: string }[];
   links: ({ text: string } & Target)[];
@@ -55,6 +85,8 @@ interface OldPage {
   diagrams: number;
   /** How many elements there are of each kind. */
   shapes: Record<string, number>;
+  /** The exact text of each code block, but for white space at its end. */
+  code: string[];
   text: string;
 }
 interface Corpus {
@@ -66,18 +98,17 @@ interface Corpus {
 
 const TABS = 4;
 /** Counted on both sides, so that text which lost its form is noticed. */
-const SHAPES = ["a", "blockquote", "code", "del", "details", "em", "hr", "li", "ol", "pre", "strong", "table",
-  "td", "th", "ul"];
+const SHAPES = ["a", "blockquote", "br", "code", "del", "details", "em", "h5", "h6", "hr", "li", "ol", "p", "pre",
+  "strong", "table", "td", "th", "ul"];
 const squash = (text: string) => text.trim().replace(/\s+/g, " ");
 const withoutId = (text: string) => squash(text.replace(EXPLICIT_ID, ""));
 
-/** Runs in the browser. What the open document shows, read as the script reads the old
- * pages. */
-function readDocument(shapes: string[]) {
+/** Runs in the browser. What the document shows, read as the script reads the old pages.
+ * Its root is the article, or the body of the frame that an HTML document is in. */
+function readDocument(article: HTMLElement, shapes: string[]) {
   // The same list as in compare_old_site.py.
   const blocks = new Set(("address article aside blockquote br dd details div dl dt figure footer h1 h2 h3 h4 "
     + "h5 h6 header hr li main nav ol p pre section summary table tbody td tfoot th thead tr ul").split(" "));
-  const article = document.querySelector("main article")!;
   article.querySelectorAll("details").forEach((one) => { one.open = true; });
   const textOf = (node: Node): string => {
     if (node instanceof Text) return node.data;
@@ -95,7 +126,7 @@ function readDocument(shapes: string[]) {
       text: tidy(textOf(one)),
       ids: [one, ...one.querySelectorAll("[id]")].map(({ id }) => id).filter(Boolean),
     })),
-    contents: [...document.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Contents"] a')].map((one) => ({
+    contents: [...document.querySelectorAll<HTMLAnchorElement>('main nav[aria-label="Contents"] a')].map((one) => ({
       text: tidy(one.textContent!), id: decodeURIComponent(one.hash.slice(1)),
     })),
     links: [...article.querySelectorAll("a")].filter((one) => one.hasAttribute("href") && one.checkVisibility())
@@ -105,6 +136,9 @@ function readDocument(shapes: string[]) {
       && [...svg.querySelectorAll("text")].some((one) => /\w/.test(one.textContent!))).length,
     failed: article.querySelectorAll(".diagram-error").length,
     shapes: Object.fromEntries(shapes.map((name) => [name, article.querySelectorAll(name).length])),
+    // As laid out: this also notices styles that join the lines.
+    code: [...article.querySelectorAll<HTMLElement>("pre")].filter((one) => !one.closest(".diagram-error"))
+      .map((one) => one.innerText.trimEnd()),
     text: tidy(textOf(article)),
   };
 }
@@ -164,8 +198,8 @@ function addressOf({ path: file, hash }: Target): string {
   return name === "plan.json" ? `/feature/${encodePath(folder)}/plan` : docUrl(file!, hash);
 }
 
-const count = { pages: 0, headings: 0, contents: 0, links: 0, dead: 0, nowLands: 0, menu: 0, images: 0,
-  diagrams: 0, words: 0 };
+const count = { pages: 0, htmlPages: 0, headings: 0, contents: 0, links: 0, dead: 0, nowLands: 0, menu: 0, images: 0,
+  diagrams: 0, codeBlocks: 0, words: 0 };
 
 async function compareCorpus(browser: Browser, work: string, { project, menu, pages }: Corpus,
   report: (page: string, item: string) => void) {
@@ -199,6 +233,10 @@ async function compareCorpus(browser: Browser, work: string, { project, menu, pa
       if (!reached.has(address)) report("menu", `not reachable: ${entry.text}`);
       follow(address, "menu", false);
     }
+    const files = [...menu, ...pages.flatMap(({ links }) => links)].map((link) => link.path);
+    for (const file of new Set(files.filter((one) => one?.endsWith("/plan.json")))) {
+      if (!reached.has(docUrl(file!))) report(file!, "no link leads to the raw file");
+    }
 
     /** For each link that opened the old page's file, but not at the place it named. */
     const onlyOpened: string[] = [];
@@ -208,8 +246,10 @@ async function compareCorpus(browser: Browser, work: string, { project, menu, pa
       if (!reached.has(address)) problem("not reachable from the home page");
       if (!await open(page, url + address)) return problem("does not open");
       await expect(page.locator('main [aria-busy="true"]')).toHaveCount(0);
-      const now = await page.evaluate(readDocument, SHAPES);
+      const root = old.format === "md" ? page.locator("main article") : page.frameLocator("main iframe").locator("body");
+      const now = await root.evaluate(readDocument, SHAPES);
       count.pages += 1;
+      if (old.format === "html") count.htmlPages += 1;
 
       let next = 0;
       for (const { level, text, id } of old.headings) {
@@ -241,7 +281,10 @@ async function compareCorpus(browser: Browser, work: string, { project, menu, pa
         if (isDead) count.dead += 1;
         const place = unmatched.findIndex(({ text }) => text === link.text);
         const [match] = place < 0 ? [] : unmatched.splice(place, 1);
-        if (isDead) continue;
+        if (isDead) {
+          problem(`link was already dead: ${addressOf(link)}`);
+          continue;
+        }
         const wanted = link.kind === "external" ? new URL(link.href).href : url + addressOf(link);
         if (!match) problem(`link lost: ${link.text} (${link.href})`);
         else if (match.href !== wanted) problem(`link leads elsewhere: ${link.text} (${match.href}, not ${wanted})`);
@@ -265,6 +308,16 @@ async function compareCorpus(browser: Browser, work: string, { project, menu, pa
         if (before !== after) problem(`<${name}>: ${before} before, ${after} now`);
       }
 
+      count.codeBlocks += old.code.length;
+      // The number of blocks is compared above.
+      old.code.forEach((code, i) => {
+        const before = code.split("\n"), after = now.code[i]?.split("\n") ?? [];
+        const line = before.findIndex((one, n) => one !== after[n]);
+        if (line >= 0) {
+          problem(`code block ${i + 1}, line ${line + 1}: “${before[line]}” is now “${after[line] ?? ""}”`);
+        } else if (after.length > before.length) problem(`code block ${i + 1} has more lines now`);
+      });
+
       count.words += old.text.split(" ").length;
       // The old site showed the {#id} of a heading. Hiding those is intended.
       let ids = old.headings.filter(({ text }) => EXPLICIT_ID.test(text)).length;
@@ -278,12 +331,18 @@ async function compareCorpus(browser: Browser, work: string, { project, menu, pa
     await inTabs(browser, [...targets], async (page, [address, { sources, mustLand }]) => {
       const problem = (item: string) => sources.forEach((source) => report(source, item));
       if (!await open(page, url + address)) return problem(`link does not open: ${address}`);
+      if (/^\/feature\/[^/]+\/plan$/.test(address)) {
+        const stories = page.locator("details.story");
+        await expect(page.locator(".plan").getByText("Loading…")).toHaveCount(0);
+        if (await stories.count() === 0) return problem(`the plan page shows no stories: ${address}`);
+      }
       const hash = decodeURIComponent(address.split("#")[1] ?? "");
       if (hash) {
         const isThere = await page.evaluate((id) => [...document.querySelectorAll("main article [id]")]
           .some((one) => one.id === id || one.id === `user-content-${id}`), hash);
         if (isThere) count.nowLands += onlyOpened.filter((one) => one === address).length;
-        else if (mustLand) problem(`link has no place to go to: ${address}`);
+        else problem(mustLand ? `link has no place to go to: ${address}`
+          : `link still opens only the document, not the place: ${address}`);
       }
     });
   } finally {
@@ -291,7 +350,7 @@ async function compareCorpus(browser: Browser, work: string, { project, menu, pa
   }
 }
 
-test("the viewer loses nothing that the old site showed", async ({ browser }) => {
+test("the viewer loses only what is accepted above", async ({ browser }) => {
   test.setTimeout(300_000);
   const work = await realpath(await mkdtemp(path.join(tmpdir(), "shield-compare-")));
   const problems: { page: string; item: string }[] = [];
@@ -318,7 +377,7 @@ test("the viewer loses nothing that the old site showed", async ({ browser }) =>
   expect.soft(losses.map(({ page, item }) => `${page}: ${item}`)).toEqual([]);
   expect.soft(unused, "Exceptions that match nothing").toEqual([]);
   // A comparison of nothing proves nothing.
-  for (const what of ["pages", "headings", "links", "diagrams"] as const) {
+  for (const what of ["pages", "htmlPages", "headings", "links", "diagrams", "codeBlocks"] as const) {
     expect.soft(count[what], what).toBeGreaterThan(0);
   }
 });
