@@ -79,3 +79,19 @@ export function makeFeature(changes: Partial<Feature> = {}): Feature {
 export function makeIndex(changes: Partial<Index> = {}): Index {
   return { docsDir: "docs/shield", features: [makeFeature()], designDocs: [], other: [], ...changes };
 }
+
+/** Stands in for the browser's dark theme setting. Returns how to change it. */
+export function useFakeTheme(dark = false) {
+  const listeners = new Set<() => void>();
+  vi.stubGlobal("matchMedia", () => ({
+    get matches() {
+      return dark;
+    },
+    addEventListener: (_type: string, listener: () => void) => listeners.add(listener),
+    removeEventListener: (_type: string, listener: () => void) => listeners.delete(listener),
+  }));
+  return (nowDark: boolean) => {
+    dark = nowDark;
+    act(() => listeners.forEach((listener) => listener()));
+  };
+}

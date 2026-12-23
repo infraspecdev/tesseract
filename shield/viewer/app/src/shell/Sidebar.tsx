@@ -87,6 +87,8 @@ export function Sidebar({ index }: { index: Index | undefined }) {
   const { key } = useLocation();
   const [open, setOpen] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
+  // Not a word: a heading "Menu" in a document gets the id "menu".
+  const menuId = useId();
 
   // Focus goes to the button, because closing hides whatever had it.
   const close = () => {
@@ -108,11 +110,11 @@ export function Sidebar({ index }: { index: Index | undefined }) {
       <div className="sidebar-top">
         <p className="brand">Shield</p>
         <button ref={button} type="button" className="menu-button"
-          aria-expanded={open} aria-controls="menu" onClick={() => setOpen(!open)}>
+          aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)}>
           Menu
         </button>
       </div>
-      <nav id="menu" aria-label="Shield docs" className={open ? "menu open" : "menu"}>
+      <nav id={menuId} aria-label="Shield docs" className={open ? "menu open" : "menu"}>
         <SearchBox />
         <Items items={items.main} />
         <Items heading="Features" items={items.features} />

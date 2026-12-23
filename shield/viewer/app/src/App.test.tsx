@@ -14,12 +14,14 @@ it.each([
   ["/", "All features"],
   ["/feature/a%20%231", "Feature"],
   ["/feature/a%20%231/plan", "Plan"],
-  ["/doc/docs/shield/100%25%20%231.md", "Document"],
+  ["/doc/docs/shield/100%25%20%231.md", "100% #1"],
   ["/design-docs", "Design docs"],
   ["/search?q=x", "Search"],
   ["/nothing/here", "Page not found"],
 ])("opens %s", async (address, heading) => {
-  fakeFetch(() => makeIndex());
+  fakeFetch((url) => url.startsWith("/api/document")
+    ? { path: "docs/shield/100% #1.md", title: "100% #1", kind: "other", format: "md", text: "Text" }
+    : makeIndex());
   open(address);
   await screen.findByRole("heading", { level: 1, name: heading });
   expect(document.title).toBe(`${heading} - Shield`);

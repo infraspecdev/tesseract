@@ -11,6 +11,11 @@ export interface DocRef {
   format: "md" | "html" | "json";
 }
 
+/** The answer of /api/document. */
+export interface DocumentText extends DocRef {
+  text: string;
+}
+
 export type StepName = "research" | "prd" | "trd" | "plan" | "build";
 export type StepState = "done" | "started" | "none";
 

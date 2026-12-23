@@ -1,8 +1,11 @@
 import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { useApi, type ApiError } from "./api/client";
+import { useApi } from "./api/client";
 import { LiveProvider } from "./api/live";
 import type { Index } from "./api/types";
+import { DocumentPage } from "./pages/DocumentPage";
 import { HomePage } from "./pages/HomePage";
+import { NotFound } from "./pages/NotFound";
+import { LoadFailed } from "./shell/LoadFailed";
 import { NotLiveBanner } from "./shell/NotLiveBanner";
 import { Sidebar } from "./shell/Sidebar";
 
@@ -16,28 +19,16 @@ function TitleOnly({ title }: { title: string }) {
   );
 }
 
-function LoadFailed({ error }: { error: ApiError }) {
-  return (
-    <>
-      <TitleOnly title="The docs could not be loaded" />
-      <p>
-        {error.message} If it has stopped, start it again with <code>/shield serve</code>.
-        This page tries again every few seconds.
-      </p>
-    </>
-  );
-}
-
 function Pages({ index }: { index: Index }) {
   return (
     <Routes>
       <Route path="/" element={<HomePage index={index} />} />
       <Route path="/feature/:id" element={<TitleOnly title="Feature" />} />
       <Route path="/feature/:id/plan" element={<TitleOnly title="Plan" />} />
-      <Route path="/doc/*" element={<TitleOnly title="Document" />} />
+      <Route path="/doc/*" element={<DocumentPage />} />
       <Route path="/design-docs" element={<TitleOnly title="Design docs" />} />
       <Route path="/search" element={<TitleOnly title="Search" />} />
-      <Route path="*" element={<TitleOnly title="Page not found" />} />
+      <Route path="*" element={<NotFound />} />
     </Routes>
   );
 }
@@ -50,7 +41,7 @@ function Shell() {
       <main>
         <NotLiveBanner />
         {index ? <Pages index={index} />
-          : error ? <LoadFailed error={error} />
+          : error ? <LoadFailed title="The docs could not be loaded" error={error} />
           : <><title>Shield</title><p className="muted">Loading…</p></>}
       </main>
     </div>
