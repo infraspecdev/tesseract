@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, it } from "vitest";
@@ -128,4 +128,86 @@ it("does not show a bare dot when the docs folder is the project root", () => {
   show("/", makeIndex({ docsDir: "." }));
   FakeEventSource.open[0].connect();
   screen.getByText("Live. Watching the docs folder");
+});
+
+const searchBox = () => screen.getByRole<HTMLInputElement>("searchbox", { name: "Search docs" });
+// Not by its role: a hidden button has no accessible name.
+const menuButton = () => document.querySelector<HTMLButtonElement>(".menu-button")!;
+const menuIsOpen = () => menuButton().getAttribute("aria-expanded") === "true";
+/** As a wide screen's styles do. jsdom has none, so there the button always shows. */
+const widen = () => {
+  menuButton().style.display = "none";
+};
+
+it.each(["{Meta>}k{/Meta}", "{Control>}k{/Control}"])(
+  "%s goes to the search box and selects its text, and Escape goes back", async (keys) => {
+    show("/search?q=atomic");
+    widen();
+    link("Backlog").focus();
+    await userEvent.keyboard(keys);
+    expect(document.activeElement).toBe(searchBox());
+    expect([searchBox().selectionStart, searchBox().selectionEnd]).toEqual([0, 6]);
+    expect(menuIsOpen()).toBe(false);
+
+    // Pressed again, it must not forget where the reader came from.
+    await userEvent.keyboard(keys);
+    await userEvent.keyboard("{Escape}");
+    expect(document.activeElement).toBe(link("Backlog"));
+    expect(searchBox().value).toBe("atomic");
+  });
+
+it("Escape leaves the search box when the reader came from no particular place", async () => {
+  show();
+  widen();
+  await userEvent.keyboard("{Meta>}k{/Meta}");
+  await userEvent.keyboard("{Escape}");
+  expect(document.activeElement).toBe(document.body);
+});
+
+it("opens the menu on a narrow screen, and closes it again on Escape", async () => {
+  show();
+  await userEvent.keyboard("{Control>}k{/Control}");
+  expect(menuIsOpen()).toBe(true);
+  expect(document.activeElement).toBe(searchBox());
+  await userEvent.keyboard("{Escape}");
+  expect(menuIsOpen()).toBe(false);
+  expect(document.activeElement).toBe(document.body);
+});
+
+it("leaves a menu open that the reader had opened", async () => {
+  show();
+  await userEvent.click(menuButton());
+  await userEvent.keyboard("{Control>}k{/Control}");
+  await userEvent.keyboard("{Escape}");
+  expect(menuIsOpen()).toBe(true);
+  expect(document.activeElement).toBe(menuButton());
+});
+
+it("treats Escape as before once the reader has moved on from the search box", async () => {
+  show();
+  await userEvent.keyboard("{Meta>}k{/Meta}");
+  await userEvent.tab();
+  await userEvent.keyboard("{Escape}");
+  expect(menuIsOpen()).toBe(false);
+  expect(document.activeElement).toBe(menuButton());
+});
+
+it.each(["input", "textarea", "select", "div"])("leaves Cmd+K alone while the reader types in a %s", (tag) => {
+  show();
+  const field = document.body.appendChild(document.createElement(tag));
+  if (tag === "div") field.setAttribute("contenteditable", "true");
+  field.tabIndex = 0;
+  field.focus();
+  expect(fireEvent.keyDown(field, { key: "k", metaKey: true })).toBe(true);
+  expect(document.activeElement).toBe(field);
+  expect(menuIsOpen()).toBe(false);
+  field.remove();
+});
+
+it("takes Cmd+K from the browser, and names the shortcut without showing it", () => {
+  show();
+  expect(fireEvent.keyDown(document.body, { key: "K", metaKey: true })).toBe(false);
+  expect(fireEvent.keyDown(document.body, { key: "k", ctrlKey: true, shiftKey: true })).toBe(true);
+  expect(searchBox().getAttribute("aria-keyshortcuts")).toBe("Meta+K Control+K");
+  expect(searchBox().title).toBe("Search docs (Cmd+K or Ctrl+K)");
 });

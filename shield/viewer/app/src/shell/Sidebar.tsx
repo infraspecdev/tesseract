@@ -1,4 +1,8 @@
-import { useEffect, useId, useRef, useState, type FormEvent } from "react";
+import {
+  useEffect, useId, useRef, useState, type FocusEvent, type FormEvent, type KeyboardEvent as KeyPress,
+  type RefObject,
+} from "react";
+import { flushSync } from "react-dom";
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useLiveStatus } from "../api/live";
 import type { Index } from "../api/types";
@@ -52,7 +56,61 @@ function Items({ heading, items }: { heading?: string; items: Item[] }) {
   );
 }
 
-function SearchBox() {
+/** Where the reader types, so that the shortcut is theirs. */
+const TYPING = 'input, textarea, select, [contenteditable]:not([contenteditable="false"])';
+
+/** Cmd+K or Ctrl+K goes to the search box from anywhere, and Escape there goes back.
+ * Returns what the box needs for that. */
+function useSearchShortcut(
+  menuButton: RefObject<HTMLButtonElement | null>, setMenuOpen: (open: boolean) => void,
+) {
+  const box = useRef<HTMLInputElement>(null);
+  // Set from the shortcut until the focus leaves the box.
+  const trip = useRef<{ from: Element | null; openedMenu: boolean }>(undefined);
+
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const { key, metaKey, ctrlKey, altKey, shiftKey } = event;
+      if (key.toLowerCase() !== "k" || !(metaKey || ctrlKey) || altKey || shiftKey) return;
+      const input = box.current!;
+      if (event.target !== input && (event.target as Element).closest(TYPING)) return;
+      event.preventDefault();
+      if (document.activeElement !== input) {
+        const button = menuButton.current!;
+        // The button shows only on a narrow screen.
+        const openedMenu = getComputedStyle(button).display !== "none"
+          && button.getAttribute("aria-expanded") === "false";
+        // At once: a hidden box cannot take the focus.
+        if (openedMenu) flushSync(() => setMenuOpen(true));
+        trip.current = { from: document.activeElement, openedMenu };
+        input.focus();
+      }
+      input.select();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, []);
+
+  return {
+    ref: box,
+    onKeyDown: (event: KeyPress<HTMLInputElement>) => {
+      if (event.key !== "Escape" || !trip.current) return;
+      const { from, openedMenu } = trip.current;
+      // Else the box would empty itself, and the menu would take the focus.
+      event.preventDefault();
+      event.stopPropagation();
+      event.currentTarget.blur();
+      if (openedMenu) setMenuOpen(false);
+      (from as HTMLElement | null)?.focus();
+    },
+    onBlur: (event: FocusEvent) => {
+      // It stays the active element when only the window loses the focus.
+      if (document.activeElement !== event.target) trip.current = undefined;
+    },
+  };
+}
+
+function SearchBox({ shortcut }: { shortcut: ReturnType<typeof useSearchShortcut> }) {
   const query = useSearchParams()[0].get("q") ?? "";
   const [text, setText] = useState(query);
   const navigate = useNavigate();
@@ -64,7 +122,8 @@ function SearchBox() {
   };
   return (
     <form role="search" onSubmit={submit}>
-      <input type="search" aria-label="Search docs" placeholder="Search docs"
+      <input {...shortcut} type="search" aria-label="Search docs" placeholder="Search docs"
+        aria-keyshortcuts="Meta+K Control+K" title="Search docs (Cmd+K or Ctrl+K)"
         value={text} onChange={(event) => setText(event.target.value)} />
     </form>
   );
@@ -89,6 +148,7 @@ export function Sidebar({ index }: { index: Index | undefined }) {
   const button = useRef<HTMLButtonElement>(null);
   // Not a word: a heading "Menu" in a document gets the id "menu".
   const menuId = useId();
+  const shortcut = useSearchShortcut(button, setOpen);
 
   // Focus goes to the button, because closing hides whatever had it.
   const close = () => {
@@ -115,7 +175,7 @@ export function Sidebar({ index }: { index: Index | undefined }) {
         </button>
       </div>
       <nav id={menuId} aria-label="Shield docs" className={open ? "menu open" : "menu"}>
-        <SearchBox />
+        <SearchBox shortcut={shortcut} />
         <Items items={items.main} />
         <Items heading="Features" items={items.features} />
         <Items heading="Other files" items={items.other} />

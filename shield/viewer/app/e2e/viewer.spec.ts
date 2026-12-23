@@ -402,3 +402,33 @@ test("a reload waits for a plan that could not be loaded at first", async ({ pag
   await expect(stories.first()).toBeAttached({ timeout: 8000 });
   await expect.poll(() => scrollY(page)).toBe(400);
 });
+
+for (const width of [1360, 390]) {
+  test(`Cmd+K and Ctrl+K go to the search box and Escape goes back, at ${width} px`, async ({ page, viewer }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto(viewer.url + TRD);
+    await allDrawn(page);
+    const box = page.getByRole("searchbox", { name: "Search docs" });
+    const menu = page.getByRole("button", { name: "Menu" });
+    const link = page.getByRole("navigation", { name: /^Steps of/ }).getByRole("link", { name: /^Plan/ });
+    for (const keys of ["Meta+k", "Control+k"]) {
+      await link.focus();
+      await page.keyboard.press(keys);
+      await expect(box).toBeFocused();
+      await expect(box).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect(link).toBeFocused();
+      await expect(box).toBeVisible({ visible: width > 799 });
+    }
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("atomic");
+    await page.keyboard.press("Enter");
+    await expect(page).toHaveURL(/\/search\?q=atomic$/);
+    await expect(heading(page, "Search")).toBeVisible();
+    if (width < 800) await expect(menu).toHaveAttribute("aria-expanded", "false");
+    await page.keyboard.press("Control+k");
+    await page.keyboard.type("lock");
+    // Typed over what was there.
+    await expect(box).toHaveValue("lock");
+  });
+}
