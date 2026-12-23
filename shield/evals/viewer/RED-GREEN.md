@@ -96,6 +96,61 @@ An earlier draft of the `02` prompt let the 2.33.0 run read this branch's
 `render.md`, so its `/shield serve` check passed. The prompt now rules that out.
 The results above are from the final prompt.
 
+## Comparison with the old site
+
+Run on 2026-12-23, before the old renderer was deleted. The old site was built by
+the real renderer from a copy of this repository, and its HTML was read. Then each
+page was opened in the viewer, in Chrome.
+
+```bash
+cd shield/viewer/app
+COMPARE_OLD_SITE=1 npx playwright test compare   # about 1.5 minutes
+```
+
+```
+Compared: {"pages":64,"headings":646,"contents":530,"links":244,"dead":4,"nowLands":56,
+           "menu":25,"images":0,"diagrams":15,"words":66889}
+  ✓  the viewer loses nothing that the old site showed
+```
+
+| Compared | `docs/shield` | `python-api` example | Result |
+|---|---|---|---|
+| Pages | 55 | 9 | All open, and all are reachable by links from the home page |
+| Headings, levels 1 to 4 | 568 | 78 | Same text, level and order. Every old id leads to its heading |
+| Entries in "Contents" | 461 | 69 | Same |
+| Links in the text | 244 | 0 | All that worked still work, but for one exception |
+| Links of the dashboard and its menu | 22 | 3 | All reachable, and all open |
+| Diagrams | 15 | 0 | All drawn |
+| Words | 63,934 | 2,955 | Same words in the same order, without `{#id}` |
+
+The number of lists, tables, cells, code blocks and so on in each page was compared too.
+No page was left out.
+
+**Links in detail:** 95 lead to other sites and were compared by address, not opened.
+4 were already dead. 57 named a place in a Markdown file, which the old site opened as
+bare text at the top. 56 of those now go to the place. The other one names an
+id that its document does not have.
+
+**Exceptions:**
+
+- `docs/shield/devcontainer-implement-20260518/research.md`: 60 links, not 52.
+  Eight bare web addresses are links now.
+- `docs/shield/skill-change-amplification-20260617/plan.md`: its link to
+  `docs/adr/0002-reduce-skill-change-amplification.md` no longer opens. The browser
+  opened the bare file from the disk. The viewer shows only files in the docs folders.
+
+**It can fail.** Each was tried in a separate copy of the repository:
+
+| Broken on purpose | Reported |
+|---|---|
+| One document hidden from the index | The page, its menu entry and the links to it |
+| No aliases for old heading ids | 76 lost ids, in 4 documents |
+| Quotes and last table cells hidden by CSS | The missing words and links |
+| An exception that matches nothing | The exception |
+
+**Not covered.** These documents have no images and no front matter, so neither was
+compared.
+
 ## Limits
 
 - **Each eval checks one path.** Neither covers `/shield serve` without a
