@@ -156,3 +156,39 @@ def test_file_returns_the_real_file_only_from_a_docs_folder(tmp):
     assert project.file(project.docs_dir / "missing.md") is None
     assert project.file(project.docs_dir) is None
     assert project.file(project.docs_dir / ("x" * 5000)) is None
+
+
+def test_container_looks_up_the_docs_folders_only_once(tmp, monkeypatch):
+    project = Project(root=tmp, docs_dir=tmp / "docs/shield")
+    project.docs_dir.mkdir(parents=True)
+    looked_up = []
+    real = project_module.os.path.realpath
+    monkeypatch.setattr(project_module.os.path, "realpath",
+                        lambda path: looked_up.append(path) or real(path))
+    is_inside = project.container()
+    looked_up.clear()
+
+    assert is_inside(project.docs_dir / "a.md")
+    assert looked_up == [project.docs_dir / "a.md"]
+
+
+def test_container_refuses_what_a_folder_leads_to_once_it_is_swapped_for_a_link(tmp):
+    project = Project(root=tmp / "repo", docs_dir=tmp / "repo/docs/shield")
+    (project.docs_dir / "f").mkdir(parents=True)
+    (project.docs_dir / "f/a.md").write_text("a", encoding="utf-8")
+    (tmp / "elsewhere/f").mkdir(parents=True)
+    (tmp / "elsewhere/f/a.md").write_text("SECRET", encoding="utf-8")
+    path = project.docs_dir / "f/a.md"
+    is_inside = project.container()
+    assert is_inside(path)
+
+    (project.docs_dir / "f").rename(tmp / "old-f")
+    (project.docs_dir / "f").symlink_to(tmp / "elsewhere/f", target_is_directory=True)
+    assert not is_inside(path)
+    assert project.file(path) is None
+
+    (project.docs_dir / "f").unlink()
+    project.docs_dir.rmdir()
+    project.docs_dir.symlink_to(tmp / "elsewhere", target_is_directory=True)
+    assert not is_inside(path)
+    assert project.file(path) is None

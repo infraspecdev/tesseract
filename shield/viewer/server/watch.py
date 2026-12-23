@@ -50,6 +50,7 @@ class Watcher:
     def _snapshot(self) -> dict[str, tuple[int, int]]:
         """path -> (mtime_ns, size) for every file the viewer could show."""
         found = {}
+        is_inside = self._project.container()
         for folder in (self._project.docs_dir, self._project.lld_dir):
             # Checked before walking: a docs/lld link could lead anywhere on the disk.
             if not self._project.contains(folder):
@@ -58,7 +59,7 @@ class Watcher:
                 dirs[:] = [d for d in dirs if d != "outputs" and not d.startswith(".")]
                 for name in files:
                     path = Path(parent, name)
-                    if name.startswith(".") or not self._project.contains(path):
+                    if name.startswith(".") or not is_inside(path):
                         continue
                     try:
                         status = path.stat()

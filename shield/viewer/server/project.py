@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -26,11 +27,22 @@ class Project:
 
         A docs folder that is a link to somewhere outside the project root does
         not count, so it is as if it were not there."""
+        return self.container()(path)
+
+    def container(self) -> Callable[[Path], bool]:
+        """contains(), for listing many files: it looks up the two docs folders once,
+        now, and not again for each path. The links in each path are followed at each
+        call. To read a file use file(), which looks everything up again."""
         # realpath, not Path.resolve(): the latter raises on a link loop before 3.13.
-        real = Path(os.path.realpath(path))
         root = os.path.realpath(self.root)
-        folders = (Path(os.path.realpath(f)) for f in (self.docs_dir, self.lld_dir))
-        return any(real.is_relative_to(f) for f in folders if f.is_relative_to(root))
+        real_folders = (Path(os.path.realpath(f)) for f in (self.docs_dir, self.lld_dir))
+        folders = [f for f in real_folders if f.is_relative_to(root)]
+
+        def is_inside(path: Path) -> bool:
+            real = Path(os.path.realpath(path))
+            return any(real.is_relative_to(f) for f in folders)
+
+        return is_inside
 
     def file(self, path: Path) -> Path | None:
         """The real file to read for path, or None if it may not be read. Read the

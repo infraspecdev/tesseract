@@ -10,7 +10,7 @@ import json
 import os
 import re
 import sys
-from collections.abc import Iterator
+from collections.abc import Callable, Collection, Iterator
 from datetime import datetime
 from pathlib import Path
 
@@ -42,29 +42,42 @@ def _ref(project: Project, path: Path, kind: str) -> dict:
             "kind": kind, "format": path.suffix[1:]}
 
 
-def _markdown_files(project: Project, folder: Path) -> Iterator[Path]:
-    """Markdown under folder, skipping hidden entries and rendered output."""
+def _markdown_files(is_inside: Callable[[Path], bool], folder: Path,
+                    skipped: Collection[Path] = ()) -> Iterator[Path]:
+    """Markdown under folder, without hidden entries, rendered output and the
+    folders in skipped. is_inside comes from Project.container()."""
     for parent, dirs, files in os.walk(folder):
-        dirs[:] = sorted(d for d in dirs if d != "outputs" and not d.startswith("."))
+        dirs[:] = sorted(d for d in dirs if d != "outputs" and not d.startswith(".")
+                         and Path(parent, d) not in skipped)
         for name in sorted(files):
             path = Path(parent, name)
             if name.endswith(".md") and not name.startswith(".") and path.is_file() \
-                    and project.contains(path):
+                    and is_inside(path):
                 yield path
 
 
-def _design_docs(project: Project) -> Iterator[Path]:
+def _design_docs(project: Project, is_inside: Callable[[Path], bool]) -> Iterator[Path]:
     # Checked before walking: a docs/lld link could lead anywhere on the disk.
-    if project.contains(project.lld_dir):
-        yield from _markdown_files(project, project.lld_dir)
+    if is_inside(project.lld_dir):
+        yield from _markdown_files(is_inside, project.lld_dir)
+
+
+def _other(project: Project, is_inside: Callable[[Path], bool], folder: Path,
+           listed: Collection[Path]) -> list[dict]:
+    """Markdown that is under neither a listed folder nor docs/lld."""
+    if folder.is_relative_to(project.lld_dir):
+        return []
+    skipped = {*listed, project.lld_dir}
+    return [_ref(project, p, "other") for p in _markdown_files(is_inside, folder, skipped)]
 
 
 def _read_text(project: Project, path: Path) -> str:
     """Empty if unreadable, so one bad file never takes down the index."""
-    if not project.contains(path):
+    real = project.file(path)
+    if real is None:
         return ""
     try:
-        return path.read_text(encoding="utf-8", errors="replace")
+        return real.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
 
@@ -100,9 +113,9 @@ def _verdict(project: Project, run: Path) -> str | None:
     return None
 
 
-def _review_run(project: Project, run: Path) -> dict | None:
+def _review_run(project: Project, is_inside: Callable[[Path], bool], run: Path) -> dict | None:
     """One run's files by role, or None if it has nothing to open."""
-    files = list(_markdown_files(project, run))
+    files = list(_markdown_files(is_inside, run))
     if not files:
         return None
     summary = next((p for p in files if p == run / "summary.md"), None)
@@ -163,26 +176,22 @@ def _steps(documents: list[dict], stories: dict | None, has_code_review: bool) -
     return [*steps, {"name": "build", "state": build_state, "path": None}]
 
 
-def _feature(project: Project, scanned: dict) -> dict:
+def _feature(project: Project, is_inside: Callable[[Path], bool], scanned: dict) -> dict:
     folder = project.docs_dir / scanned["name"]
     title, started = _title_and_start(folder.name)
     documents = [_ref(project, path, d["kind"]) for d in scanned["documents"]
-                 if project.contains(path := project.docs_dir / d["path"])]
+                 if is_inside(path := project.docs_dir / d["path"])]
 
     reviews, run_folders = {}, []
     for review_type in shield_index.REVIEW_TYPES:
         runs = shield_index.review_runs(folder, review_type)
         run_folders += runs
         reviews[review_type] = [
-            review for run in reversed(runs) if (review := _review_run(project, run))]
+            review for run in reversed(runs) if (review := _review_run(project, is_inside, run))]
 
     listed = {d["path"] for d in documents}
-    other = [
-        ref for path in _markdown_files(project, folder)
-        if not any(path.is_relative_to(run) for run in run_folders)
-        and not path.is_relative_to(project.lld_dir)
-        and (ref := _ref(project, path, "other"))["path"] not in listed
-    ]
+    other = [ref for ref in _other(project, is_inside, folder, run_folders)
+             if ref["path"] not in listed]
 
     plan = next((d for d in documents if d["kind"] == "plan_json"), None)
     stories = _stories(project, project.root / plan["path"]) if plan else None
@@ -200,26 +209,21 @@ def _feature(project: Project, scanned: dict) -> dict:
 
 def build(project: Project) -> dict:
     """The whole index, JSON-ready, read fresh from disk."""
+    is_inside = project.container()
     scanned = shield_index.scan(project.docs_dir)["features"]
     features = sorted(
-        (_feature(project, f) for f in scanned
-         if project.contains(project.docs_dir / f["name"])),
+        (_feature(project, is_inside, f) for f in scanned
+         if is_inside(project.docs_dir / f["name"])),
         key=lambda f: f["id"])
     # Stable, so ties stay in id order. Undated features sort as "", so last.
     features.sort(key=lambda f: f["started"] or "", reverse=True)
 
     feature_folders = [project.docs_dir / f["id"] for f in features]
-    other = [
-        _ref(project, path, "other")
-        for path in _markdown_files(project, project.docs_dir)
-        if not any(path.is_relative_to(folder) for folder in feature_folders)
-        and not path.is_relative_to(project.lld_dir)
-    ]
     return {
         "docsDir": project.docs_dir.relative_to(project.root).as_posix(),
         "features": features,
-        "designDocs": [_ref(project, p, "lld") for p in _design_docs(project)],
-        "other": other,
+        "designDocs": [_ref(project, p, "lld") for p in _design_docs(project, is_inside)],
+        "other": _other(project, is_inside, project.docs_dir, feature_folders),
     }
 
 

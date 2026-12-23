@@ -1,5 +1,6 @@
 """The index the app reads, which is also the list of files it may open."""
 import json
+import os
 import shutil
 from pathlib import Path
 
@@ -410,3 +411,106 @@ def test_lld_link_staying_inside_the_root_is_listed(project):
     project.lld_dir.symlink_to("../design", target_is_directory=True)
 
     assert _paths(catalog.build(project)["designDocs"]) == ["docs/lld/store.md"]
+
+
+def _work(monkeypatch, project, features):
+    """(links followed, paths compared) in one build with this many features."""
+    for number in range(features):
+        for name in ("prd.md", "notes.md", "reviews/prd/2026-05-27/summary.md"):
+            _write(project, f"docs/shield/f{number}/{name}")
+    counts = {"realpath": 0, "is_relative_to": 0}
+
+    def counted(name, real):
+        def call(*args, **kwargs):
+            counts[name] += 1
+            return real(*args, **kwargs)
+        return call
+
+    with monkeypatch.context() as patch:
+        patch.setattr(os.path, "realpath", counted("realpath", os.path.realpath))
+        patch.setattr(Path, "is_relative_to", counted("is_relative_to", Path.is_relative_to))
+        assert len(catalog.build(project)["features"]) == features
+    return counts["realpath"], counts["is_relative_to"]
+
+
+def test_work_grows_with_the_number_of_files_and_not_faster(monkeypatch, project):
+    links, comparisons = zip(*(_work(monkeypatch, project, n) for n in (10, 20, 30)))
+
+    assert links[2] - links[1] == links[1] - links[0]
+    assert comparisons[2] - comparisons[1] == comparisons[1] - comparisons[0]
+
+
+def test_listing_a_file_does_not_look_up_the_docs_folders_again(monkeypatch, project):
+    _write(project, "docs/shield/f/prd.md")
+    looked_up = []
+    real = os.path.realpath
+
+    def build_with(files):
+        for number in range(files):
+            _write(project, f"docs/shield/f/note-{number}.md")
+        looked_up.clear()
+        with monkeypatch.context() as patch:
+            patch.setattr(os.path, "realpath",
+                          lambda path, **options: looked_up.append(Path(path)) or real(path, **options))
+            catalog.build(project)
+        return looked_up.count(project.docs_dir), looked_up.count(project.root)
+
+    assert build_with(5) == build_with(50)
+
+
+def test_folder_swapped_for_a_link_during_a_build_is_not_read(monkeypatch, project, outside):
+    """The docs folders are looked up once for a listing, but again for each read."""
+    run = _review(project)
+    _write(project, f"{run}/summary.md", "Verdict: Ready\n")
+    _write(project, "docs/shield/f/plan.json", _plan("ready"))
+    (outside / "summary.md").write_text("Verdict: SECRET\n", encoding="utf-8")
+    real = catalog._review_run
+    folder = project.root / "docs/shield/f"
+
+    def swap_then_read(*args):
+        folder.rename(project.root / "moved")
+        (outside / "reviews/prd/2026-05-27").mkdir(parents=True)
+        (outside / "summary.md").rename(outside / "reviews/prd/2026-05-27/summary.md")
+        folder.symlink_to(outside, target_is_directory=True)
+        return real(*args)
+
+    monkeypatch.setattr(catalog, "_review_run", swap_then_read)
+
+    index = catalog.build(project)
+
+    assert "SECRET" not in json.dumps(index)
+    assert index["features"][0]["stories"] is None
+    assert index["features"][0]["reviews"]["prd"] == []
+
+
+def test_docs_folder_swapped_for_a_link_during_a_build_is_not_read(monkeypatch, project, outside):
+    """The files are listed first. Only then does the whole folder lead elsewhere."""
+    run = _review(project)
+    _write(project, f"{run}/summary.md", "Verdict: Ready\n")
+    secret = outside / run.removeprefix("docs/shield/")
+    secret.mkdir(parents=True)
+    (secret / "summary.md").write_text("Verdict: SECRET\n", encoding="utf-8")
+    real = catalog._verdict
+
+    def swap_then_read(*args):
+        project.docs_dir.rename(project.root / "moved")
+        project.docs_dir.symlink_to(outside, target_is_directory=True)
+        return real(*args)
+
+    monkeypatch.setattr(catalog, "_verdict", swap_then_read)
+
+    assert "SECRET" not in json.dumps(catalog.build(project))
+
+
+@pytest.mark.parametrize("docs_dir", ["docs/lld", "docs/lld/team"])
+def test_design_docs_are_not_other_files_when_they_are_what_is_served(project, docs_dir):
+    served = Project(root=project.root, docs_dir=project.root / docs_dir)
+    _write(served, "docs/lld/team/store.md")
+    _write(served, "docs/lld/team/f/prd.md")
+    _write(served, "docs/lld/team/f/notes.md")
+
+    index = catalog.build(served)
+
+    assert index["other"] == []
+    assert [f["other"] for f in index["features"]] in ([], [[]])
+    assert "docs/lld/team/store.md" in _paths(index["designDocs"])
