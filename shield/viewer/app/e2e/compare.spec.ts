@@ -30,7 +30,8 @@ const EXCEPTIONS: Exception[] = [
     "skill-change-amplification-20260617"].map((feature) => ({
     page: `docs/shield/${feature}/plan.json`,
     item: "no link leads to the raw file",
-    reason: "A loss. Links to it lead to the feature's stories instead.",
+    reason: "A loss. The file is data for tools, so links to it lead to the feature's stories. It is "
+      + "still in the project, and at its /doc/ address.",
   })),
   ...["prd.md", "trd.md"].map((name) => ({
     page: `${BACKLOG_PLAN_REVIEW}/enhanced-plan.md`,

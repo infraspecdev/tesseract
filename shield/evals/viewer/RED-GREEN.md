@@ -152,7 +152,13 @@ These five did not work on the old site and do not work now:
 - **The raw `plan.json`.** The dashboard linked to the file itself, for
   `backlog-20260527`, `plan-trd-refactor-20260524`, `pm-restructure-v0-20260521` and
   `skill-change-amplification-20260617`. Those links now lead to the stories made from it.
-  The viewer shows the raw file only at its typed address, `/doc/…/plan.json`.
+  - **Why:** the file is data for tools. Readers get its milestones and stories as a page.
+  - **What that page leaves out:** epics, and the exit criteria and dependencies of
+    milestones. Most plans have these in `plan.md` or the TRD. Two do not, word for word:
+    `pm-restructure-v0-20260521` has neither its epics nor its exit criteria in another
+    document, and `plan-trd-refactor-20260524` lacks its exit criteria.
+  - **Still there:** the file is in the project, and the viewer shows it at its typed
+    address, `/doc/…/plan.json`.
 - **Files outside the docs folders.** The browser opened them from the disk. The viewer
   shows only the docs folders, so that a link cannot expose anything else. It affects one
   link: `skill-change-amplification-20260617/plan.md` to
@@ -160,9 +166,19 @@ These five did not work on the old site and do not work now:
 - **"Last changed" on the dashboard.** The design leaves it out, because file times reset
   on a fresh clone. The viewer shows when the feature was started.
 - **One more click from home to a document.** The dashboard linked to every document. The
-  viewer's home page links to each feature, which lists its documents.
+  viewer's home page links to each feature, which lists its documents. The approved design
+  has one row per feature on the home page, and every document on the feature's own page.
+  Search by name leads straight to a document.
+- **Pages that open without a server.** The old pages were files that could be opened from
+  the disk or sent to someone. The viewer needs `/shield serve`. The design's non-goals
+  say that sending a single HTML page is no longer supported.
 - **Printing an HTML-only plan.** Only the part visible in its frame prints: 1 page of 5 for
-  the example.
+  the example. The design shows such a plan in a sandboxed frame, which keeps its HTML
+  apart from the viewer. The original file can be opened in a browser and printed.
+- **Scripts and links in an HTML-only plan.** Scripts do not run: the design disables them
+  in that frame. Links to anything but a place in the same document are plain text, because
+  in the frame they would replace the document with an error page. The one compared document
+  has no scripts and no links, so the run cannot show this.
 
 One other difference is accepted and is not a loss. In
 `devcontainer-implement-20260518/research.md`, eight bare web addresses are links now.
