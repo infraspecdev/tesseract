@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { isAnswered, useApi } from "../api/client";
 import type { Feature, Index, PlanAnswer } from "../api/types";
-import { resolveLink } from "../markdown/links";
+import { docUrl, resolveLink } from "../markdown/links";
 import { pathSegments } from "../paths";
 import { FeatureHeader } from "../shell/FeatureHeader";
 import { LoadFailedText, LoadingText } from "../shell/LoadFailed";
@@ -141,6 +141,7 @@ function PlanBody({ feature }: { feature: Feature }) {
 }
 
 function Plan({ feature }: { feature: Feature }) {
+  const file = feature.documents.find((doc) => doc.kind === "plan_json");
   return (
     <>
       <title>{`${feature.title} plan - Shield`}</title>
@@ -148,7 +149,10 @@ function Plan({ feature }: { feature: Feature }) {
       <div className="plan">
         <div className="page-head">
           <h1>Plan</h1>
-          <PlanTabs feature={feature} />
+          <div className="plan-links">
+            {file && <Link className="plan-file" to={docUrl(file.path)}>View plan.json</Link>}
+            <PlanTabs feature={feature} />
+          </div>
         </div>
         <PlanBody feature={feature} />
       </div>

@@ -232,6 +232,17 @@ main section[tabindex="-1"]:focus-visible {
   margin: 0;
 }
 
+.plan-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 20px;
+}
+
+.plan-file {
+  font-size: 16px;
+}
+
 .milestone {
   margin-bottom: 44px;
   overflow-wrap: anywhere;

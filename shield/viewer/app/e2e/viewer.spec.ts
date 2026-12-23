@@ -83,6 +83,21 @@ test("a story's design link opens the TRD at that section", async ({ page, viewe
   await expectAtTop(page, heading(page, /APIs Involved/));
 });
 
+test("the stories page links to plan.json itself, also when it is broken", async ({ page, viewer }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`${viewer.url}/feature/backlog-20260527/plan`);
+  const link = page.getByRole("link", { name: "View plan.json" });
+  await link.click();
+  await expect(page.getByRole("group", { name: "Plan" })).toContainText('"epics"');
+
+  await writeFile(viewer.file(`${BACKLOG}/plan.json`), "{ broken");
+  await page.goBack();
+  await expect(page.getByText(/plan\.json is not valid JSON/)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await link.click();
+  await expect(page.getByRole("group", { name: "Plan" })).toHaveText("{ broken");
+});
+
 test("search opens the matching line", async ({ page, viewer }) => {
   const lines = Array.from({ length: 200 }, (_, i) => `Paragraph ${i + 1}.\n`);
   lines[149] = "The quokka lives here.\n";

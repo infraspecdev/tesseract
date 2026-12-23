@@ -100,7 +100,7 @@ test("headings stay with their text, and closed stories print closed", async ({ 
   await expect(stories.first()).toBeVisible();
   await stories.first().locator("summary").click();
   await asPrinted(page);
-  await expectNotPrinted(page, [".sidebar", ".feature-nav", ".plan-tabs"]);
+  await expectNotPrinted(page, [".sidebar", ".feature-nav", ".plan-tabs", ".plan-file"]);
   for (const story of await stories.all()) await expect(story.locator("summary")).toBeVisible();
   await expect(stories.first().locator(".story-body")).toBeVisible();
   await expect(stories.nth(1).locator(".story-body")).toBeHidden();

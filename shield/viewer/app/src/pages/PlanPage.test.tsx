@@ -124,6 +124,17 @@ it("shows the error for a broken plan.json, then the stories once it is fixed", 
   expect(screen.queryByText(/not valid JSON/)).toBeNull();
 });
 
+const rawLink = () => screen.queryByRole("link", { name: "View plan.json" })?.getAttribute("href");
+
+it.each([
+  ["lists stories", () => planOf(story("S1")), "Story S1"],
+  ["is broken", () => ({ plan: null, error: "plan.json is not valid JSON" }), /not valid JSON/],
+])("links to the file itself when plan.json %s", async (_, answer, shown) => {
+  open(answer);
+  await screen.findByText(shown);
+  expect(rawLink()).toBe(`/doc/${FOLDER}/plan.json`);
+});
+
 it("says so when a plan lists no stories", async () => {
   open(() => ({ plan: {}, error: null }));
   await screen.findByText("This plan lists no stories.");
@@ -162,6 +173,7 @@ it("says so when the feature has no plan.json", async () => {
   open(() => ({ plan: null, error: null }), makeFeature({ documents: [] }));
   await act(async () => {});
   screen.getByText(/no plan\.json/);
+  expect(rawLink()).toBeUndefined();
 });
 
 it("shows not found for an unknown feature", () => {
