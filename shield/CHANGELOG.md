@@ -8,11 +8,13 @@
   - **One place for each feature:** its research, PRD, TRD, plan and stories, LLDs and
     review runs, with the steps that are done.
   - **Live updates:** an open page changes when its file changes.
-  - **Search:** over the text of all documents, and by feature or document name. Cmd+K or
-    Ctrl+K goes to the search box.
+  - **Search:** over the text of all Markdown documents, and by feature or document name.
+    Cmd+K or Ctrl+K goes to the search box.
   - **Working section links:** a link such as `trd.md#milestones` opens at that section.
   - **Private and read-only:** it listens only on your machine, reads only the project's
     docs folders, writes nothing there and loads nothing from other sites.
+  - **Stopping it:** ask Claude to stop the viewer. It also stops when the session that
+    started it ends.
 
 ### Changed
 - **`/shield render` no longer builds HTML.** It points to `/shield serve` and says which
@@ -23,9 +25,9 @@
 ### Removed
 - **The HTML site and its renderer.** Pages no longer open without the viewer, and there is
   no single HTML file to send to someone.
-- **Smaller losses:** the viewer has no "last changed" date, no link to the raw `plan.json`
-  and no links to files outside the docs folders. An older project's HTML-only plan prints
-  only its visible part, and its scripts and outside links do not work. The full list is in
+- **Smaller losses:** the viewer has no "last changed" date and no links to files outside
+  the docs folders. An older project's HTML-only plan prints only its visible part, and its
+  scripts and outside links do not work. The full list is in
   `shield/evals/viewer/RED-GREEN.md`.
 - The `*_html`, `feature_outputs`, `review_outputs_dir` and `global_outputs_dir` paths in
   `shield/schema/output-paths.yaml`.

@@ -151,7 +151,7 @@ Compared: {"pages":65,"htmlPages":1,"headings":650,"contents":530,"links":244,"d
 | Headings, levels 1 to 4 | 650 | Same text, level and order. Every old id leads to its heading |
 | Entries in "Contents" | 530 | Same |
 | Links in the text | 244 | All that worked still work, but for the accepted losses |
-| Links of the dashboard and its menu | 25 | All lead somewhere that opens. Those to `plan.json` lead to the stories |
+| Links of the dashboard and its menu | 25 | All lead somewhere that opens. Those to `plan.json` lead to the stories, and that page now links to the file |
 | Diagrams | 15 | All drawn |
 | Code blocks | 23 | Same text, line breaks and indentation |
 | Words | 67,942 | Same words in the same order, without `{#id}` |
@@ -180,16 +180,6 @@ These five did not work on the old site and do not work now:
 
 ### Accepted losses
 
-- **The raw `plan.json`.** The dashboard linked to the file itself, for
-  `backlog-20260527`, `plan-trd-refactor-20260524`, `pm-restructure-v0-20260521` and
-  `skill-change-amplification-20260617`. Those links now lead to the stories made from it.
-  - **Why:** the file is data for tools. Readers get its milestones and stories as a page.
-  - **What that page leaves out:** epics, and the exit criteria and dependencies of
-    milestones. Most plans have these in `plan.md` or the TRD. Two do not, word for word:
-    `pm-restructure-v0-20260521` has neither its epics nor its exit criteria in another
-    document, and `plan-trd-refactor-20260524` lacks its exit criteria.
-  - **Still there:** the file is in the project, and the viewer shows it at its typed
-    address, `/doc/…/plan.json`.
 - **Files outside the docs folders.** The browser opened them from the disk. The viewer
   shows only the docs folders, so that a link cannot expose anything else. It affects one
   link: `skill-change-amplification-20260617/plan.md` to
@@ -221,6 +211,7 @@ One other difference is accepted and is not a loss. In
 | Printing included the sidebar and an empty column. The backlog TRD took 18 pages, and 13 on the old site | `f7fd4b5`: only the document prints. It takes 11 pages |
 | No way to find a feature or document by name | `1fc4c5e`: search also finds features, documents and review files by name |
 | Cmd+K and Ctrl+K did nothing | `05ac2a8`: they go to the search box, and Escape goes back |
+| The raw `plan.json`, which the dashboard linked to for four features, could be opened only at a typed address. The stories page leaves out epics, and the exit criteria and dependencies of milestones | `5787403`: the stories page has a "View plan.json" link |
 | `~5 min~` could be struck through | `40f1b36`: single tildes show as written |
 
 ### What the dashboard and the page frame showed
