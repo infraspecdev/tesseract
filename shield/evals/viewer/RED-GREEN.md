@@ -230,6 +230,14 @@ Each was tried in a separate copy of the repository:
 **Not covered.** These documents have no images and no front matter, so neither was
 compared.
 
+## Text that points to `/shield serve`
+
+The skills and commands that said "run `/shield render`" now say "run `/shield serve`".
+An eval cannot guard this. With the old text, at `b0db0f7`, the `/prd`, `/plan` and
+`/research` evals in `output-paths/` still ended with `/shield serve`: Claude saw that it
+had replaced the other command. `shield/scripts/check_render_separation.py` guards it
+instead. It reported 14 lines in the old text, and none now.
+
 ## Limits
 
 - **Each eval checks one path.** Neither covers `/shield serve` without a

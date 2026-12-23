@@ -144,7 +144,7 @@ rather than re-asking. Record anything the user is unsure about in §19 Open
 Questions — do not invent structure.
 
 Diagrams are Mermaid (conventions live in the standard). Sanity-check syntax
-by trying a quick parse if the user pastes Mermaid; the renderer will surface
+by trying a quick parse if the user pastes Mermaid; `/shield serve` will surface
 errors — don't block on syntax.
 
 When emitting Mermaid diagrams, follow `shield/skills/general/mermaid-authoring.md`
@@ -297,7 +297,7 @@ If `.shield.json.prd_template` is set:
 
 ```
 PRD authored: {output_dir}/{feature}/prd.md
-To view it in a browser, run `/shield render`.
+To view it in a browser, run `/shield serve`.
 
 What's next?
 

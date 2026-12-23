@@ -19,7 +19,7 @@ tesseract/
 │   ├── adapters/                     # Python MCP servers for PM tools
 │   ├── backlog/                      # Python package behind /backlog
 │   ├── schema/, schemas/             # Output-path registry and JSON schemas
-│   ├── templates/                    # HTML shell and assets for /shield render
+│   ├── viewer/                       # Local docs viewer behind /shield serve
 │   ├── evals/                        # Executable evals
 │   ├── tests/                        # Test suite run by `make ci`
 │   └── docs/artifacts.md             # What each generated file is for
@@ -41,11 +41,12 @@ tesseract/
 - **Hooks** use `hooks.json` to register shell scripts for Claude Code lifecycle events.
 - **MCP servers** are configured in `.mcp.json` at the plugin root.
 - **Doc-authoring skills** (any skill that writes a doc to `docs/shield/`) MUST apply the `shield:writing-style` skill to their author-written prose before writing — see `shield/skills/general/writing-style/SKILL.md`. This keeps generated docs simple, clear, and concise. It applies to prose only, never to rendered/marker-wrapped sections or JSON sidecars.
-- **Shield rendering**: Shield skills, commands, agents and hooks write Markdown and JSON only. Only `/shield render` builds HTML. The folders are the index: find features with `shield/scripts/shield_index.py`, and don't add a separate index file. CI checks this with `shield/scripts/check_render_separation.py`.
+- **Shield rendering**: Shield skills, commands, agents and hooks write Markdown and JSON only, never HTML. `/shield serve` shows the docs in a browser. The folders are the index: find features with `shield/scripts/shield_index.py`, and don't add a separate index file. CI checks this with `shield/scripts/check_render_separation.py`.
 
 ## Working with the Codebase
 
 - Python runs through `uv` only: `pyproject.toml`-packaged (`clickup-sprint-planner/server/`, `shield/adapters/*/`) for shipped components, and `uv run --with <deps>` for standalone scripts (`shield/scripts/`, `shield/evals/`). No system pip, no `requirements.txt`.
+- `shield/viewer/app/` is TypeScript. After changing it, run `npm run build` there and commit `shield/viewer/dist/`, because users have no Node.
 - Everything else is markdown definitions (commands, skills, agents) and shell scripts (hooks).
 - Config files with real workspace data (`sprint-planner.json`) are gitignored. Only example configs are tracked.
 - Never commit `.env` files or `settings.local.json`.

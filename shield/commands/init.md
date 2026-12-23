@@ -20,7 +20,7 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
 
 1a. **Check runtime dependencies (`uv`)**
    - Run `command -v uv` to detect uv. If found, skip this step.
-   - If missing, tell the user: "Shield uses `uv` to run its Python helpers on demand: `/shield render`, `/backlog`, the plan validators, and the PM adapter MCP servers (if configured). uv is not currently on your PATH."
+   - If missing, tell the user: "Shield uses `uv` to run its Python helpers on demand: `/shield serve`, `/backlog`, the plan validators, and the PM adapter MCP servers (if configured). uv is not currently on your PATH."
    - Offer to install it now:
      ```
      Install uv automatically? (y/n)
@@ -33,7 +33,7 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
      - Tell the user: "uv installed at `~/.local/bin/uv`. New terminal sessions will pick it up automatically."
    - If user says no, continue with init but record this — at step 8 (summary), include a clear warning:
      ```
-     ⚠ uv not installed. /shield render, /backlog, the plan validators and PM sync will fail.
+     ⚠ uv not installed. /shield serve, /backlog, the plan validators and PM sync will fail.
        Install when ready: curl -LsSf https://astral.sh/uv/install.sh | sh
      ```
 
@@ -73,7 +73,7 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
    # Shield transient session artifacts (research workflow leftovers)
    **/docs/shield/*/.session-transcript.md
 
-   # Shield HTML site (built locally by /shield render)
+   # HTML that Shield 2.33.0 and earlier built
    **/docs/shield/*/outputs/
    **/docs/shield/index.html
    **/docs/shield/manifest.js
@@ -83,7 +83,12 @@ Set up Shield for this project. If this is a fresh setup, create configuration f
    - If the user specified a custom `output_dir`, use that instead of `docs/shield` in the patterns
    - If `.gitignore` doesn't exist, create it
    - If the patterns already exist, skip
-   - Commit the sources (`research.md`, `prd.md`, `prd.meta.json`, `plan.json`, `plan.md`, `trd.md`, `lld-*.md`). The HTML site is not committed; `/shield render` rebuilds it
+   - Commit the sources (`research.md`, `prd.md`, `prd.meta.json`, `plan.json`, `plan.md`, `trd.md`, `lld-*.md`). Shield builds no HTML; `/shield serve` shows these files in the browser
+   - The HTML patterns are for files that Shield 2.33.0 and earlier built. If the user asks which of those are safe to delete, name only these:
+     - HTML files that contain `data-shield-root=`
+     - `manifest.js`, `shield.css`, `shield-nav.js` and `shield-dashboard.js` at the top of the docs folder <!-- render-check: allow -->
+
+     Any other HTML file, also in `outputs/`, may be an original document and the only copy. Tell the user to keep it
    - Reviews under `reviews/{prd,plan,code}/{date}/` are per-run snapshots; users may opt to gitignore them depending on their workflow (not gitignored by default)
    - Legacy `plan-review/{N}-{slug}/` and `code-review/{N}-{slug}/` patterns are gone — do NOT add them
 

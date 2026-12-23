@@ -20,7 +20,7 @@ Where:
 - `{output_dir}` — read from `.shield.json` `output_dir` field (default: `docs/shield`)
 - `{feature}` — the feature folder name (ask user if no active feature context: "No active feature context. What feature name should this go under?")
 
-**Do NOT** use numbered run subfolders (`research/{N}-{slug}/`). The flat paths above are the only valid write targets. The Write tool creates directories automatically. After writing, tell the user where the file is and add: "To view it in a browser, run `/shield render`."
+**Do NOT** use numbered run subfolders (`research/{N}-{slug}/`). The flat paths above are the only valid write targets. The Write tool creates directories automatically. After writing, tell the user where the file is and add: "To view it in a browser, run `/shield serve`."
 
 > `.session-transcript.md` is a hidden side-artifact (not a deliverable) and is intentionally NOT declared in the command's `outputs:` frontmatter.
 

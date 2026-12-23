@@ -21,6 +21,7 @@ Unified SDLC plugin for Claude Code — research, planning, PM integration, impl
 | `/shield review` | Run comprehensive code review |
 | `/shield review-ai` | Review LLM agent code for prompt injection, tool permissions and agent architecture |
 | `/shield pm-sync` | Sync plan stories to your PM tool |
+| `/shield serve` | Open the project's Shield docs in a local, read-only viewer |
 
 ## Devcontainer for `/implement`
 

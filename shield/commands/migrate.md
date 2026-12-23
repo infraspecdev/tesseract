@@ -134,7 +134,7 @@ These are original documents, so git must keep them. Do NOT put them under `outp
 - Copy `phases/<phase>/architecture.html` → `{output_dir}/{feature}/plan/1-migrated/architecture.html`
 - Copy `phases/<phase>/detailed-plan.html` → `{output_dir}/{feature}/plan/1-migrated/plan.html`
 
-`/shield render` links to them from there.
+`/shield serve` shows them from there.
 
 Update the `<meta name="sidecar">` tag in each plan HTML to point to the new sidecar path:
 ```html
@@ -216,7 +216,7 @@ Next steps:
   2. Verify plan sidecars: cat {output_dir}/eks-foundation-YYYYMMDD/plan.json | jq '.epics[0].stories | length'
   3. Run /pm-status to verify ClickUp connection
   4. Run /pm-sync to verify stories match ClickUp state
-  5. Run /shield render to browse the migrated docs
+  5. Run /shield serve to browse the migrated docs
   6. Uninstall old plugins: infra-review, clickup-sprint-planner, dev-workflow
 ```
 

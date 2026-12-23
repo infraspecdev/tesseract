@@ -140,8 +140,8 @@ run_one() {
   # a file at a wrong path won't match any assertion and is reported here.
   # This replaces the old "must-not-find" qualitative anti-pattern checks.
   #
-  # Rendered HTML and manifest.json are NOT exempt: only /shield render builds
-  # HTML, so a skill that writes either one must fail here.
+  # HTML and manifest.json are NOT exempt: Shield builds neither, so a skill
+  # that writes one must fail here.
   #
   # Implicitly-allowed side-artifact (no per-eval declaration required):
   #   - reviews/.../changes.md      (applied-fixes log — documented in the

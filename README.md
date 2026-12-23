@@ -110,10 +110,10 @@ Review findings are presented with severity levels. You pick which fixes to appl
 | Path | Commit? | Why |
 |------|---------|-----|
 | `.shield.json` | Yes | Project config — domains, reviewer settings, output_dir |
-| `{output_dir}/index.html`, `manifest.js`, `shield*.css`, `shield*.js` | No | Dashboard — built by `/shield render` |
+| `{output_dir}/index.html`, `manifest.js`, `shield*.css`, `shield*.js` | No | Left by Shield 2.33.0 and earlier, which built HTML pages |
 | `{output_dir}/{feature}/plan.json` | Yes | Plan sidecars — source of truth for stories and status |
 | `{output_dir}/{feature}/*.md` | Yes | Sources — `research.md`, `prd.md`, `plan.md`, etc. (team reference) |
-| `{output_dir}/{feature}/outputs/` | No | Rendered HTML — built by `/shield render` |
+| `{output_dir}/{feature}/outputs/` | No | HTML pages built by Shield 2.33.0 and earlier. It can also hold original HTML documents, so do not delete it whole |
 | `{output_dir}/{feature}/reviews/` | Yes | Date-keyed review records — never overwritten, useful history |
 | `{output_dir}/{feature}/.session-transcript.md` | No | Transient Q&A scratch — gitignored side-artifact |
 | `~/.shield/` | N/A | User-local config (PM credentials, project settings) — never in repo |
@@ -125,7 +125,7 @@ Review findings are presented with severity levels. You pick which fixes to appl
 | Dependency | What uses it | Required for |
 |---|---|---|
 | Claude Code | The plugin host | All Shield commands |
-| [`uv`](https://docs.astral.sh/uv/) | Ephemerally runs Shield's Python helpers and PM adapter MCP servers | `/shield render`, `/backlog`, `/plan` and `/plan-review` (validators), `/pm-sync` (if PM tool is configured) |
+| [`uv`](https://docs.astral.sh/uv/) | Ephemerally runs Shield's Python helpers and PM adapter MCP servers | `/shield serve`, `/backlog`, `/plan` and `/plan-review` (validators), `/pm-sync` (if PM tool is configured) |
 
 `/shield init` checks for `uv` and offers to install it for you. To install manually:
 
@@ -188,6 +188,8 @@ Or do it manually:
 | `/shield init` | Set up Shield for a new project (creates config files) |
 | `/shield init-devcontainer` | Scaffold a `.devcontainer/` to run `/implement` in isolation |
 | `/shield migrate` | Migrate from older plugin versions |
+| `/shield serve` | Open the project's Shield docs in a local, read-only viewer that updates as files change |
+| `/shield render` | Replaced by `/shield serve` |
 | `/research` | Research a technical topic with structured citations and expert sources |
 | `/prd` | Author a problem-first Product Requirements Document |
 | `/prd-review` | Multi-persona PRD review against a 13-dimension rubric |
@@ -271,6 +273,7 @@ shield/
 │   ├── clickup/  jira/  confluence/  notion/   # PM adapters
 │   ├── sast/                      # Semgrep / SonarQube findings
 │   └── _common/                   # Shared adapter helpers
+├── viewer/                        # Local docs viewer started by /shield serve
 └── schemas/                       # JSON schemas for config and plan sidecar
 ```
 

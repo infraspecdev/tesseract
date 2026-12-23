@@ -48,7 +48,7 @@ phase_assertions() {
   assert_file_glob "$project_dir" "docs/shield/*/plan.md" "plan.md created"
   assert_file_glob "$project_dir" "docs/shield/*/trd.md" "trd.md created"
 
-  # Only /shield render builds HTML.
+  # Shield writes Markdown and JSON, never HTML.
   local html
   html=$(find "$project_dir/docs/shield" -name "*.html" -type f 2>/dev/null | head -1)
   if [ -z "$html" ]; then

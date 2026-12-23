@@ -16,7 +16,7 @@ Hooks run automatically on `git commit`. To run them manually:
 pre-commit run --all-files
 ```
 
-Hooks included: whitespace hygiene, YAML/JSON validity, bash syntax, end-to-end eval format check, and `render-markdown` pytest (only when render-markdown files change). End-to-end and snapshot evals themselves are NOT run in the hook — those belong in CI (see "When to run evals" below if relevant).
+Hooks included: whitespace hygiene, YAML/JSON validity, bash syntax, end-to-end eval format check, and the tests of the scripts, the viewer and the output paths (only when their files change). End-to-end and snapshot evals themselves are NOT run in the hook — those belong in CI (see "When to run evals" below if relevant).
 
 ---
 
@@ -32,7 +32,7 @@ Hooks included: whitespace hygiene, YAML/JSON validity, bash syntax, end-to-end 
 | **Inputs** | Pre-existing fixture directory under `inputs/` | Inline bash heredoc in the eval's Setup section |
 | **Output capture** | Human-driven (run agent separately, save to `results/<name>.txt`) | Automated (runner dispatches subagent via `claude --print` and captures output) |
 | **Assertions** | YAML regex with `must_find` / `should_find` / `must_not_false_positive` | Structural regex (bidirectional must-find) — every assertion matches ≥1 agent file AND every agent file matches ≥1 assertion. Qualitative LLM-judge is *optional*; deterministic evals omit `### Qualitative` and rely on structural alone. |
-| **Severity tiers** | `must_find` (FAIL) / `should_find` (WARN) / `must_not_false_positive` (FAIL) | Pass threshold per bucket (e.g. `4 of 4 structural` or `3 of 3 structural + 2 of 3 qualitative`). Coverage check: any unaccounted agent file fails. Only `changes.md` is implicitly exempt. HTML and `manifest.json` are not: only `/shield render` builds HTML. |
+| **Severity tiers** | `must_find` (FAIL) / `should_find` (WARN) / `must_not_false_positive` (FAIL) | Pass threshold per bucket (e.g. `4 of 4 structural` or `3 of 3 structural + 2 of 3 qualitative`). Coverage check: any unaccounted agent file fails. Only `changes.md` is implicitly exempt. HTML and `manifest.json` are not: Shield builds neither. |
 
 **Why both exist:** specialist agents (finops-analyst, etc.) produce long reports against complex inputs; re-running them every time you tweak a regex is wasteful. Skills (prd-docs) are tested by *what the subagent does*, which isn't a static artifact — every behavior change needs a re-run.
 

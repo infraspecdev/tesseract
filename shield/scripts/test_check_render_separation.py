@@ -32,6 +32,8 @@ def write(root: Path, rel: str, text: str) -> None:
     "**/plan** then run render-markdown.sh",
     "write `prd.html` next to `prd.md`",
     "render summary.md to summary.html",
+    "To view it in a browser, run `/shield render`.",
+    "/shield:render docs",
 ])
 def test_flags_rendering_and_manifest_steps(tmp_path, line):
     write(tmp_path, "skills/general/x/SKILL.md", f"intro\n{line}")
@@ -43,7 +45,7 @@ def test_flags_rendering_and_manifest_steps(tmp_path, line):
     "Kubernetes manifest",
     "render_trd_section.py",
     "validate_mermaid.py --fix",
-    "View it with `/shield render`",
+    "View it with `/shield serve`",
     'resp["html_url"]',
     "read `{plan_html}` <!-- render-check: allow -->",
     "   **/docs/shield/index.html",  # .gitignore pattern in init.md
@@ -62,6 +64,12 @@ def test_migrate_may_name_html_files(tmp_path):
 def test_render_command_is_checked_too(tmp_path):
     write(tmp_path, "commands/render.md", "write `prd.html`")
     assert find_violations(tmp_path) == [("shield/commands/render.md", 1, "prd.html")]
+
+
+def test_only_the_render_command_may_name_itself(tmp_path):
+    write(tmp_path, "commands/render.md", "`/shield serve` replaced `/shield render`")
+    write(tmp_path, "commands/migrate.md", "Run /shield render")
+    assert find_violations(tmp_path) == [("shield/commands/migrate.md", 1, "/shield render")]
 
 
 @pytest.mark.parametrize("rel", ["commands/plan.md", "agents/a.md", "hooks/scripts/session-start.sh",
