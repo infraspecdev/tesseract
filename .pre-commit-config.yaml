@@ -135,7 +135,8 @@ repos:
         name: shield viewer server pytest
         entry: bash -c 'cd shield/viewer/server && uv run --quiet --no-project --python ">=3.11" --with pytest pytest -q'
         language: system
-        files: '^shield/viewer/server/'
+        # The server lists features with shield_index.py.
+        files: '^shield/(viewer/server/|scripts/shield_index\.py$)'
         pass_filenames: false
 
       # ── 12. viewer app tests and build ───────────────────────────────────

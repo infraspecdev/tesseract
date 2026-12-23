@@ -411,13 +411,15 @@ else
 fi
 echo ""
 
-# --- 17. Folder Index and Render Separation ---
-echo "17. Folder Index and Render Separation"
+# --- 17. Folder Index, Render Separation, Mermaid Wiring and Paths ---
+echo "17. Folder Index, Render Separation, Mermaid Wiring and Paths"
 run_test_verbose "no skill or command renders HTML" \
   python3 "$SHIELD_ROOT/scripts/check_render_separation.py" --root "$REPO_ROOT"
 if command -v uv &>/dev/null; then
   run_test_verbose "folder index and separation tests pass" bash -c \
     "cd '$SHIELD_ROOT/scripts' && uv run --with pytest pytest test_check_render_separation.py test_shield_index.py test_existing_project_compat.py -q 2>&1"
+  run_test_verbose "Mermaid wiring and path resolver tests pass" bash -c \
+    "cd '$SHIELD_ROOT/scripts' && uv run --with pytest --with pyyaml pytest test_mermaid_authoring_wiring.py test_path_resolver.py -q 2>&1"
 else
   echo "  ⚠ uv not installed, skipping folder index tests"
 fi
