@@ -53,8 +53,9 @@ class Project:
 
 
 def _nearest(start: Path, name: str) -> Path | None:
-    """The closest folder at or above start that has an entry called name."""
-    return next((d for d in (start, *start.parents) if (d / name).exists()), None)
+    """The closest folder at or above start that has an entry called name. One that
+    may not be entered counts as having none."""
+    return next((d for d in (start, *start.parents) if os.path.exists(d / name)), None)
 
 
 def _git_root(start: Path) -> Path | None:

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import signal
 import socket
 import sys
@@ -47,7 +48,9 @@ def _arguments() -> argparse.Namespace:
     parser.add_argument("folder", nargs="?", help="docs folder to show")
     parser.add_argument("--port", type=_port, default=_DEFAULT_PORT)
     arguments = parser.parse_args()
-    if arguments.folder and not Path(arguments.folder).is_dir():
+    # os.path.isdir, not Path.is_dir(): it is False for a name that is too long, and
+    # for a folder in one that may not be entered.
+    if arguments.folder and not os.path.isdir(arguments.folder):
         parser.error(f"not a folder: {arguments.folder}")
     return arguments
 

@@ -135,6 +135,39 @@ def test_bad_arguments_exit_2_with_one_line(start, repo, args):
     assert len(err.splitlines()) == 1, err
 
 
+def test_folder_name_that_is_too_long_is_not_a_folder(start, repo):
+    code, out, err = start("x" * 5000, cwd=repo).finish()
+
+    assert (code, out) == (2, "")
+    assert err == f"serve.py: not a folder: {'x' * 5000}\n"
+
+
+@pytest.fixture
+def locked(repo):
+    if os.geteuid() == 0:
+        pytest.skip("root can read anything")
+    folder = repo / "docs/shield"
+    folder.chmod(0)
+    yield folder
+    folder.chmod(0o755)
+
+
+def test_folder_in_an_unreadable_folder_is_not_a_folder(start, repo, locked):
+    code, out, err = start("docs/shield/f", cwd=repo).finish()
+
+    assert (code, out, err) == (2, "", "serve.py: not a folder: docs/shield/f\n")
+
+
+def test_unreadable_folder_still_starts(start, repo, locked):
+    port = _free_port()
+
+    viewer = start("docs/shield", "--port", port, cwd=repo)
+
+    assert viewer.lines()[1] == f"Reading docs/shield. {UPDATES}"
+    status, body = _get(port, "/api/index")
+    assert (status, json.loads(body)["features"]) == (200, [])
+
+
 def test_same_folder_reuses_running_viewer(start, repo):
     port = _free_port()
     first = start("--port", port, cwd=repo)
