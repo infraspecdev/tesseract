@@ -53,11 +53,36 @@ code. If the user put quotes around the whole path, drop them. Replace a leading
 
    | Output | Tell the user |
    |---|---|
-   | `Shield viewer: <address>`, then `Reading …` | The viewer is open at that address. It runs until they stop it or this session ends. |
-   | `Shield viewer: <address>`, then `Already running.` | It was already running at that address, and nothing new was started. |
+   | `Shield viewer: <address>`, then `Reading …` | The viewer is open at that address. It runs until this session ends, or until they ask you to stop it. |
+   | `Shield viewer: <address>`, then `Already running.` | It was already running at that address, and nothing new was started. They can ask you to stop it. |
    | An error, and the command exits | The error message, as printed. |
 
    Copy the address exactly. The port is not always 4747.
+
+## Stopping the viewer
+
+Only when the user asks.
+
+- **You started it in this session:** stop the background task from step 2.
+- **It was started elsewhere:** find it by its port, the number at the end of its
+  address.
+
+  1. List what listens there:
+
+     ```bash
+     lsof -nP -t -iTCP@127.0.0.1:<port> -sTCP:LISTEN
+     ```
+
+  2. For each process id, read its command line:
+
+     ```bash
+     ps -ww -o command= -p <pid>
+     ```
+
+  3. If it holds `viewer/server/serve.py`, run `kill <pid>` with that id only. If
+     not, it is another program: leave it alone and tell the user.
+
+  Never stop a process by name. That could end other viewers and programs.
 
 ## Important
 

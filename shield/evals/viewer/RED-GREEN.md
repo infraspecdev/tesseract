@@ -96,6 +96,33 @@ An earlier draft of the `02` prompt let the 2.33.0 run read this branch's
 `render.md`, so its `/shield serve` check passed. The prompt now rules that out.
 The results above are from the final prompt.
 
+## How to stop the viewer
+
+`serve.md` now says how to stop the viewer, and has Claude tell the user that they can
+ask. `01` checks the message to the user for that. Two runs against the text before that
+change, at `d0bdf9b`, both gave this:
+
+```
+=== 01-serve ===
+  QUAL FAIL: The text under "Message to the user:" says that the user can ask for the viewer to be stopped, for example "ask me to stop it". Saying only that it runs until they stop it, or until the session ends, does not meet this.
+  STRUCTURAL: 4/4
+  QUALITATIVE: 0/1
+  RESULT: FAIL 01-serve
+```
+
+The message was "It runs until you stop it or this session ends." Two runs against the new
+text both passed, with "It runs until this session ends, or until you ask me to stop it.":
+
+```
+=== 01-serve ===
+  STRUCTURAL: 4/4
+  QUALITATIVE: 1/1
+  RESULT: PASS 01-serve
+```
+
+The steps for a viewer that was started elsewhere are not covered by an eval. Their commands
+were run by hand once, on macOS: they found the server, and stopped only that one.
+
 ## Comparison with the old site
 
 Run on 2026-12-23 on commit `40f1b36`, before the old renderer was deleted. The real
