@@ -12,3 +12,6 @@ afterEach(() => {
   const found = errors.splice(0);
   if (found.length) throw new Error(`console.error was called:\n${found.join("\n")}`);
 });
+
+// jsdom has none, and prints a message for each call.
+window.scrollTo = () => {};
