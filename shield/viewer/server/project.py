@@ -73,5 +73,8 @@ def locate(argument: str | None, cwd: Path) -> Project:
     else:
         docs_dir = _configured_docs_dir(cwd) or (_git_root(cwd) or cwd) / "docs" / "shield"
     docs_dir = docs_dir.resolve()
-    root = _nearest(docs_dir, _CONFIG) or _git_root(docs_dir) or docs_dir
+    root = _nearest(docs_dir, _CONFIG) or _git_root(docs_dir)
+    if root is None:
+        # In the usual layout the project is the folder holding docs, so docs/lld is found.
+        root = docs_dir.parents[1] if docs_dir.parts[-2:] == ("docs", "shield") else docs_dir
     return Project(root=root, docs_dir=docs_dir)

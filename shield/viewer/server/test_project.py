@@ -3,12 +3,26 @@ import json
 
 import pytest
 
+import catalog
+import project as project_module
 from project import Project, locate
 
 
 @pytest.fixture
 def tmp(tmp_path):
     return tmp_path.resolve()
+
+
+@pytest.fixture(autouse=True)
+def nothing_above_tmp(tmp, monkeypatch):
+    """A real .git or .shield.json above the temp folder must not count."""
+    real = project_module._nearest
+
+    def nearest(start, name):
+        found = real(start, name)
+        return found if found and found.is_relative_to(tmp) else None
+
+    monkeypatch.setattr(project_module, "_nearest", nearest)
 
 
 def _config(folder, **values):
@@ -67,6 +81,28 @@ def test_missing_folder_is_not_an_error(tmp):
 
     assert project.docs_dir == tmp / "nowhere/docs"
     assert project.root == tmp / "nowhere/docs"
+
+
+@pytest.mark.parametrize("argument", [None, "docs/shield"])
+def test_without_git_or_config_the_root_holds_docs(tmp, argument):
+    project = locate(argument, tmp)
+
+    assert project.docs_dir == tmp / "docs/shield"
+    assert project.root == tmp
+
+
+def test_without_git_or_config_another_folder_is_its_own_root(tmp):
+    for name in ("notes", "docs/other", "shield"):
+        assert locate(name, tmp).root == tmp / name
+
+
+def test_without_git_or_config_design_docs_are_indexed(tmp):
+    (tmp / "docs/lld").mkdir(parents=True)
+    (tmp / "docs/lld/x.md").write_text("# X\n", encoding="utf-8")
+
+    index = catalog.build(locate(None, tmp))
+
+    assert [d["path"] for d in index["designDocs"]] == ["docs/lld/x.md"]
 
 
 def test_contains_follows_links_before_deciding(tmp):

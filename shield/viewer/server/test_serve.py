@@ -287,6 +287,18 @@ def test_missing_folder_still_starts(start, tmp_path):
     assert not (repo / "docs").exists()
 
 
+def test_folder_outside_git_is_shown_from_the_folder_holding_docs(start, tmp_path):
+    bare = tmp_path.resolve() / "bare"
+    (bare / "docs/shield").mkdir(parents=True)
+    # The subprocess would find a real one above the temp folder.
+    assert not [p for p in (bare, *bare.parents)
+                for name in (".git", ".shield.json") if (p / name).exists()]
+
+    viewer = start("--port", _free_port(), cwd=bare)
+
+    assert viewer.lines()[1] == f"Reading docs/shield. {UPDATES}"
+
+
 def _stops_cleanly(start, repo, signum):
     port = _free_port()
     viewer = start("--port", port, cwd=repo)

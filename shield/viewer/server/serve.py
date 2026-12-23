@@ -130,7 +130,7 @@ def main() -> int:
         print("Already running.", flush=True)
         return 0
     folder = project.docs_dir.relative_to(project.root)
-    # "." would say nothing: the folder is its own root outside a git repository.
+    # "." would say nothing: a folder can be its own project root.
     shown = folder.as_posix() if folder.parts else project.docs_dir
     print(f"Reading {shown}. Pages update as files change.", flush=True)
     with server:
