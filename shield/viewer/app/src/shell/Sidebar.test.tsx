@@ -4,7 +4,7 @@ import { MemoryRouter, useLocation } from "react-router-dom";
 import { beforeEach, expect, it } from "vitest";
 import { LiveProvider } from "../api/live";
 import type { DocRef, Index } from "../api/types";
-import { FakeEventSource, makeFeature, makeIndex, useFakeEventSource } from "../test/fakes";
+import { FakeEventSource, makeFeature, makeIndex, setTabHidden, useFakeEventSource } from "../test/fakes";
 import { Sidebar } from "./Sidebar";
 
 beforeEach(useFakeEventSource);
@@ -105,6 +105,23 @@ it("names the folder it watches, and claims to be live only when it is", () => {
   FakeEventSource.open[0].fail();
   expect(screen.queryByText(/^Live/)).toBeNull();
   screen.getByText("Not live");
+});
+
+it("does not claim to be live before the docs have loaded", () => {
+  render(<MemoryRouter><LiveProvider><Sidebar index={undefined} /></LiveProvider></MemoryRouter>);
+  FakeEventSource.open[0].connect();
+  screen.getByText("Connecting…");
+  expect(screen.queryByText(/^Live/)).toBeNull();
+});
+
+it("says it is connecting, not live, when a hidden tab returns", () => {
+  show();
+  FakeEventSource.open[0].connect();
+  setTabHidden(true);
+  setTabHidden(false);
+  screen.getByText("Connecting…");
+  FakeEventSource.open[0].connect();
+  screen.getByText("Live. Watching docs/shield");
 });
 
 it("does not show a bare dot when the docs folder is the project root", () => {

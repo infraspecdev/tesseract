@@ -22,7 +22,7 @@ function LoadFailed({ error }: { error: ApiError }) {
       <TitleOnly title="The docs could not be loaded" />
       <p>
         {error.message} If it has stopped, start it again with <code>/shield serve</code>.
-        Otherwise, reload this page.
+        This page tries again every few seconds.
       </p>
     </>
   );

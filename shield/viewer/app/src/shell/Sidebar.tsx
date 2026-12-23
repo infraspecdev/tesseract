@@ -73,9 +73,12 @@ function SearchBox() {
 function LiveLine({ docsDir }: { docsDir: string | undefined }) {
   const status = useLiveStatus();
   const folder = docsDir === "." ? "the docs folder" : docsDir;
-  if (status === "connecting") return <p className="live-line">Connecting…</p>;
-  if (status === "lost") return <p className="live-line">Not live</p>;
-  return <p className="live-line">Live.{folder && ` Watching ${folder}`}</p>;
+  const text =
+    status === "lost" ? "Not live"
+    : status === "stale" ? "Not up to date"
+    : status === "connecting" || !folder ? "Connecting…"
+    : `Live. Watching ${folder}`;
+  return <p className="live-line">{text}</p>;
 }
 
 /** On a narrow screen, everything but the name is behind the Menu button. */

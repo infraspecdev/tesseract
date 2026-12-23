@@ -1,23 +1,40 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 
-/** "lost" means the connection failed. "connecting" is only before the first answer. */
-export type LiveStatus = "connecting" | "live" | "lost";
+/**
+ * - connecting: the stream is not open yet, on loading or when a hidden tab returns
+ * - live: the stream is open and what is on screen is up to date
+ * - stale: something on screen is old, because fetching it again failed
+ * - lost: the connection failed
+ */
+export type LiveStatus = "connecting" | "live" | "stale" | "lost";
 
 const RETRY_MS = 2000;
 
-const LiveContext = createContext<{ status: LiveStatus; version: number }>({
-  status: "connecting", version: 0,
+interface Live {
+  status: LiveStatus;
+  version: number;
+  /** Says that something on screen is old. Returns how to take that back. */
+  reportStale: () => () => void;
+}
+
+const LiveContext = createContext<Live>({
+  status: "connecting", version: 0, reportStale: () => () => {},
 });
 
 /** Listens for file changes while the tab is visible. */
 export function LiveProvider({ children }: { children: ReactNode }) {
-  const [status, setStatus] = useState<LiveStatus>("connecting");
+  const [connection, setConnection] = useState<"connecting" | "live" | "lost">("connecting");
   const [version, setVersion] = useState(0);
+  const [staleCount, setStaleCount] = useState(0);
+
+  const reportStale = useCallback(() => {
+    setStaleCount((count) => count + 1);
+    return () => setStaleCount((count) => count - 1);
+  }, []);
 
   useEffect(() => {
     let stream: EventSource | undefined;
     let retry: ReturnType<typeof setTimeout> | undefined;
-    let mayHaveMissedChanges = false;
     const refetch = () => setVersion((current) => current + 1);
 
     const disconnect = () => {
@@ -29,16 +46,14 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       disconnect();
       stream = new EventSource("/api/events");
       stream.onopen = () => {
-        setStatus("live");
-        if (mayHaveMissedChanges) refetch();
-        mayHaveMissedChanges = false;
+        setConnection("live");
+        refetch(); // Changes made before the stream opened were not reported.
       };
       stream.addEventListener("change", refetch);
       // Reconnecting here, because browsers give up after some kinds of error.
       stream.onerror = () => {
         disconnect();
-        mayHaveMissedChanges = true;
-        setStatus("lost");
+        setConnection("lost");
         retry = setTimeout(connect, RETRY_MS);
       };
     };
@@ -47,7 +62,8 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     const followVisibility = () => {
       if (document.hidden) {
         disconnect();
-        mayHaveMissedChanges = true;
+        // Set now, so that a returning tab never shows that it is live too early.
+        setConnection((current) => current === "live" ? "connecting" : current);
       } else {
         connect();
       }
@@ -61,12 +77,19 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  return <LiveContext value={{ status, version }}>{children}</LiveContext>;
+  const status = connection !== "lost" && staleCount > 0 ? "stale" : connection;
+  return <LiveContext value={{ status, version, reportStale }}>{children}</LiveContext>;
 }
 
 export const useLiveStatus = (): LiveStatus => useContext(LiveContext).status;
 
 export const useIsLive = (): boolean => useLiveStatus() === "live";
+
+/** While isStale, the viewer does not say it is live. */
+export function useReportStale(isStale: boolean): void {
+  const { reportStale } = useContext(LiveContext);
+  useEffect(() => (isStale ? reportStale() : undefined), [isStale, reportStale]);
+}
 
 /** Goes up whenever what is on screen may be out of date. */
 export const useLiveVersion = (): number => useContext(LiveContext).version;

@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { useLiveVersion } from "./live";
+import { useLiveVersion, useReportStale } from "./live";
+
+const RETRY_MS = 5000;
 
 export class ApiError extends Error {
   constructor(
@@ -45,13 +47,21 @@ interface Answer {
   error?: ApiError;
 }
 
-/** Fetches JSON, and again whenever files change or the connection returns. */
+/** Fetches JSON, and again whenever files change or the connection returns. After
+ * a failure it tries again by itself, and the viewer does not say it is live. A
+ * 404 is an answer, not a failure: the file is gone until something changes. */
 export function useApi<T>(url: string): ApiResult<T> {
   const version = useLiveVersion();
+  const [attempt, setAttempt] = useState(0);
   const [latest, setLatest] = useState<Answer>({ url });
 
   useEffect(() => {
     const request = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    // A hidden tab waits: it refetches when it is shown and its stream reopens.
+    const tryAgain = () => {
+      if (!document.hidden) setAttempt((current) => current + 1);
+    };
     const update = (next: (previous: Answer) => Answer) => {
       // Aborted once the address changed, a newer fetch began or the page closed.
       if (request.signal.aborted) return;
@@ -59,13 +69,21 @@ export function useApi<T>(url: string): ApiResult<T> {
     };
     get(url, request.signal).then(
       ({ text, data }) => update((previous) =>
-        // The same object when nothing changed, so pages do not render again.
+        // The same object when nothing changed, so effects and memos on it do not run again.
         ({ url, text, data: previous.text === text ? previous.data : data })),
-      (error: ApiError) => update((previous) => ({ ...previous, error })),
+      (error: ApiError) => {
+        if (request.signal.aborted) return;
+        update((previous) => ({ ...previous, error }));
+        if (error.status !== 404) retry = setTimeout(tryAgain, RETRY_MS);
+      },
     );
-    return () => request.abort();
-  }, [url, version]);
+    return () => {
+      request.abort();
+      clearTimeout(retry);
+    };
+  }, [url, version, attempt]);
 
   const { text, data, error } = latest.url === url ? latest : ({ url } as Answer);
+  useReportStale(text !== undefined && error !== undefined && error.status !== 404);
   return { data: data as T | undefined, error, loading: text === undefined && !error };
 }
