@@ -261,12 +261,13 @@ main section[tabindex="-1"]:focus-visible {
 }
 
 .story summary {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 4px 12px;
   min-height: 52px;
-  padding: 8px 0;
+  padding: 8px 28px 8px 0;
   cursor: pointer;
   list-style: none;
 }
@@ -277,6 +278,30 @@ main section[tabindex="-1"]:focus-visible {
 
 .story summary > .step-marker {
   flex: none;
+}
+
+/* Says that the row opens. Out of the flow, so it stays at the end when the row wraps. */
+.story-chevron {
+  position: absolute;
+  top: calc(50% - 6px);
+  right: 4px;
+  width: 12px;
+  height: 12px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.story[open] .story-chevron {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .story-chevron {
+    transition: transform 0.15s;
+  }
 }
 
 .story-name {

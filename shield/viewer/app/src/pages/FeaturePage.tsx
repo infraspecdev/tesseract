@@ -1,15 +1,15 @@
 import { useId, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { DocRef, Feature, Index, ReviewType } from "../api/types";
+import type { DocRef, Feature, Index, PlanAnswer, ReviewType } from "../api/types";
 import { docUrl } from "../markdown/links";
 import { pathSegments } from "../paths";
 import { FeatureHeader, latestRuns, planUrl, runUrl } from "../shell/FeatureHeader";
 import { formatDate } from "../shell/formatDate";
 import { Progress } from "../shell/Progress";
+import { NotFound } from "../shell/NotFound";
+import { planAddress } from "../shell/PlanTabs";
 import { useArrive } from "../shell/useArrive";
-import { NotFound } from "./NotFound";
-import { planAddress, type PlanAnswer } from "./PlanPage";
 import { groupByMilestone, milestoneTitle, type Group } from "./planModel";
 
 const DESIGNS = "component-designs";

@@ -24,12 +24,14 @@ function stepUrl(feature: Feature, { name, path }: Step): string | undefined {
 // Ties between dated runs go to the later stage of the work.
 const REVIEW_TYPES: ReviewType[] = ["code", "plan", "prd"];
 
-/** The newest run of each type that has one, newest first. Undated runs are last. */
+/** The newest run of each type that has one, newest first. A type's newest is its
+ * first run with a date, else its first. Types with no dated run come last. */
 export const latestRuns = (feature: Feature): { type: ReviewType; run: ReviewRun; runs: number }[] =>
   REVIEW_TYPES
     .flatMap((type) => {
       const runs = feature.reviews[type];
-      return runs.length ? [{ type, run: runs[0], runs: runs.length }] : [];
+      const run = runs.find((one) => one.date !== null) ?? runs[0];
+      return run ? [{ type, run, runs: runs.length }] : [];
     })
     .sort((a, b) => (b.run.date ?? "").localeCompare(a.run.date ?? ""));
 

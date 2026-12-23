@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { groupByMilestone, statusInfo } from "./planModel";
+import { findOpened, groupByMilestone, remember, statusInfo } from "./planModel";
 
 const story = (id: string, status: unknown, milestone_id: unknown = "M1") =>
   ({ id, name: `Story ${id}`, status, milestone_id });
@@ -81,4 +81,29 @@ it("gives each known status its own shape", () => {
   const shapes = ["ready", "in-progress", "in-review", "done", "blocked", "odd"]
     .map((status) => statusInfo(status).shape);
   expect(new Set(shapes).size).toBe(6);
+});
+
+const listed = (...list: object[]) => stories({ epics: [{ stories: list }] });
+const names = (list: object[], after: object[]) => {
+  const before = listed(...list);
+  const found = findOpened(remember(before[0], before), listed(...after));
+  return found && `${found.name}: ${found.description}`;
+};
+const a = { id: "S1", name: "A", description: "a" };
+
+it.each([
+  ["found by id and name", [a], [{ id: "S2", name: "A" }, a], "A: a"],
+  ["renamed, being the only one with its id", [a], [{ ...a, name: "B" }], "B: a"],
+  ["told from a twin by its content", [a, { ...a, description: "b" }], [{ ...a, description: "b" }, a], "A: a"],
+  ["gone, though a twin by name stays", [a, { ...a, description: "b" }], [{ ...a, description: "b" }], undefined],
+  ["gone, though a twin by id stays", [a, { ...a, name: "B" }], [{ ...a, name: "B" }], undefined],
+  ["without an id and renamed", [{ name: "A" }], [{ name: "B" }], undefined],
+])("finds the opened story again: %s", (_, before, after, expected) => {
+  expect(names(before, after)).toBe(expected);
+});
+
+it("tells stories that are the same in everything by their position", () => {
+  const before = listed(a, a);
+  const after = listed({ id: "S0" }, a, a);
+  expect(findOpened(remember(before[1], before), after)).toBe(after[2]);
 });

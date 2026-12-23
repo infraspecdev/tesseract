@@ -8,9 +8,9 @@ import { Markdown } from "../markdown/Markdown";
 import { decodePart, featureOf, pathSegments } from "../paths";
 import { currentStep, FeatureHeader } from "../shell/FeatureHeader";
 import { LoadFailed, Loading } from "../shell/LoadFailed";
+import { NotFound } from "../shell/NotFound";
+import { PlanTabs } from "../shell/PlanTabs";
 import { useArrive } from "../shell/useArrive";
-import { NotFound } from "./NotFound";
-import { PlanTabs } from "./PlanPage";
 
 const fileName = (path: string) => path.split("/").at(-1);
 

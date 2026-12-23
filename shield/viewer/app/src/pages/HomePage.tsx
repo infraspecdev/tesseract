@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Feature, Index, Step } from "../api/types";
-import { encodePath } from "../paths";
+import { featureUrl } from "../shell/FeatureHeader";
 import { formatDate } from "../shell/formatDate";
 import { Progress } from "../shell/Progress";
 import { STEP_TITLES, StepMarker, stepLabel } from "../shell/StepMarker";
@@ -31,7 +31,7 @@ function FeatureRow({ feature }: { feature: Feature }) {
   return (
     <tr>
       <th scope="row">
-        <Link to={`/feature/${encodePath(feature.id)}`}>{feature.title}</Link>
+        <Link to={featureUrl(feature)}>{feature.title}</Link>
         {feature.started &&
           <div className="started">Started {formatDate(feature.started)}</div>}
       </th>

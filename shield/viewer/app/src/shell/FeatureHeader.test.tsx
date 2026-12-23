@@ -3,7 +3,7 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it } from "vitest";
 import type { DocRef, Feature, ReviewRun } from "../api/types";
 import { makeFeature } from "../test/fakes";
-import { currentStep, FeatureHeader } from "./FeatureHeader";
+import { currentStep, FeatureHeader, latestRuns } from "./FeatureHeader";
 
 const FOLDER = "docs/shield/backlog-20260527";
 const ref = (name: string, kind: DocRef["kind"] = "other"): DocRef =>
@@ -75,4 +75,14 @@ it.each([
     documents, reviews: { prd: [], plan: [run("2026-05-29", "2026-05-29")], code: [] },
   });
   expect(currentStep(feature, `${FOLDER}/${name}`)).toBe(step);
+});
+
+it("takes the first dated run as the newest of its type, else the first run", () => {
+  const reviews = {
+    prd: [run("9-old", null), run("2026-05-29", "2026-05-29")],
+    plan: [run("2026-05-27", "2026-05-27")],
+    code: [run("2-b", null), run("1-a", null)],
+  };
+  expect(latestRuns(makeFeature({ reviews })).map(({ type, run, runs }) => [type, run.id, runs]))
+    .toEqual([["prd", "2026-05-29", 2], ["plan", "2026-05-27", 1], ["code", "2-b", 2]]);
 });

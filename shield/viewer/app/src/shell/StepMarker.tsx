@@ -1,5 +1,7 @@
 import type { Step, StepName, StepState } from "../api/types";
-import type { StatusShape } from "../pages/planModel";
+
+/** The step states, and the further ones a story can have. */
+export type StatusShape = StepState | "review" | "blocked" | "unknown";
 
 export const STEP_TITLES: Record<StepName, string> = {
   research: "Research", prd: "PRD", trd: "TRD", plan: "Plan", build: "Build",

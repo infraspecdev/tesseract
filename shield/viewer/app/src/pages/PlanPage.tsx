@@ -1,42 +1,20 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { Feature, Index } from "../api/types";
-import { docUrl, resolveLink } from "../markdown/links";
+import type { Feature, Index, PlanAnswer } from "../api/types";
+import { resolveLink } from "../markdown/links";
 import { pathSegments } from "../paths";
-import { FeatureHeader, featureUrl } from "../shell/FeatureHeader";
-import { LoadFailed, Loading } from "../shell/LoadFailed";
+import { FeatureHeader } from "../shell/FeatureHeader";
+import { LoadFailedText, LoadingText } from "../shell/LoadFailed";
+import { NoFeature, NotFound } from "../shell/NotFound";
+import { planAddress, PlanTabs } from "../shell/PlanTabs";
 import { Progress } from "../shell/Progress";
 import { StepMarker } from "../shell/StepMarker";
 import { useArrive } from "../shell/useArrive";
-import { NotFound } from "./NotFound";
-import { groupByMilestone, milestoneTitle, statusInfo, type DesignRef, type Story } from "./planModel";
-
-/** The answer of /api/plan. */
-export interface PlanAnswer {
-  plan: unknown;
-  error: string | null;
-}
-
-export const planAddress = (feature: Feature): string =>
-  `/api/plan?feature=${encodeURIComponent(feature.id.toWellFormed())}`;
-
-/** The plan's two views are two addresses, so these are links and not ARIA tabs. */
-export function PlanTabs({ feature }: { feature: Feature }) {
-  const here = useLocation().pathname;
-  if (!feature.documents.some((doc) => doc.kind === "plan_json")) return null;
-  const document = feature.documents.find((doc) => doc.kind === "plan" && doc.format === "md");
-  const stories = `${featureUrl(feature)}/plan`;
-  const [page, , view] = pathSegments(here);
-  const isStories = page === "feature" && view === "plan";
-  return (
-    <nav className="plan-tabs" aria-label="Plan views">
-      <Link to={stories} aria-current={isStories ? "page" : undefined}>Stories</Link>
-      {document &&
-        <Link to={docUrl(document.path)} aria-current={isStories ? undefined : "page"}>Document</Link>}
-    </nav>
-  );
-}
+import {
+  findOpened, groupByMilestone, milestoneTitle, remember, statusInfo,
+  type DesignRef, type Opened, type Story,
+} from "./planModel";
 
 function DesignLink({ planPath, design: { label, href } }: { planPath: string; design: DesignRef }) {
   const link = href ? resolveLink(planPath, href) : undefined;
@@ -72,6 +50,9 @@ function StoryBox({ story, planPath, open, onToggle }: {
         <span className="story-status">{word}</span>
         <span className="story-priority">{priority && priority[0].toUpperCase() + priority.slice(1)}</span>
         <span className="story-id">{story.id}</span>
+        <svg className="story-chevron" viewBox="0 0 12 12" aria-hidden="true">
+          <path d="M4.5 2.5 8 6l-3.5 3.5" />
+        </svg>
       </summary>
       <div className="story-body">
         {story.description && <p className="story-text">{story.description}</p>}
@@ -96,33 +77,27 @@ function StoryBox({ story, planPath, open, onToggle }: {
   );
 }
 
-function Stories({ feature, planPath }: { feature: Feature; planPath: string }) {
-  const { data, error } = useApi<PlanAnswer>(planAddress(feature));
-  // Held here, so that a story stays open when it moves, or the file breaks for a moment.
-  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
-  if (error?.status === 404) return <NotFound feature={feature.id} />;
-  if (!data) {
-    return error ? <LoadFailed title="The plan could not be loaded" error={error} /> : <Loading />;
-  }
-  if (data.plan === null) {
-    return (
-      <>
-        <p className="attention">{data.error ?? "plan.json could not be read."}</p>
-        <p>Fix <code>{planPath}</code> and this page updates by itself.</p>
-      </>
-    );
-  }
-  const groups = groupByMilestone(data.plan);
-  const toggle = (key: string, isOpen: boolean) => setOpen((previous) => {
-    if (previous.has(key) === isOpen) return previous;
-    const next = new Set(previous);
-    if (isOpen) next.add(key);
-    else next.delete(key);
-    return next;
-  });
+function Stories({ plan, planPath, opened, setOpened }: {
+  plan: unknown; planPath: string; opened: Opened[]; setOpened: (opened: Opened[]) => void;
+}) {
+  const groups = groupByMilestone(plan);
+  const stories = groups.flatMap((group) => group.stories);
+  const found = opened.map((mark) => findOpened(mark, stories));
+  const open = new Set(found.map((story) => story?.key));
+
+  // Kept up to date while the story is there, so that one renamed or rewritten
+  // is still known at the next change.
+  const current = opened.map((mark, i) => (found[i] ? remember(found[i], stories) : mark));
+  if (JSON.stringify(current) !== JSON.stringify(opened)) setOpened(current);
+
+  const toggle = (story: Story, isOpen: boolean) => {
+    if (open.has(story.key) === isOpen) return;
+    setOpened(isOpen ? [...opened, remember(story, stories)]
+      : opened.filter((_, i) => found[i]?.key !== story.key));
+  };
   return (
     <>
-      {!groups.some((group) => group.total) && <p>This plan lists no stories.</p>}
+      {stories.length === 0 && <p>This plan lists no stories.</p>}
       {groups.map((group) => (
         <section key={JSON.stringify(group.id)} className="milestone">
           <div className="milestone-head">
@@ -133,7 +108,7 @@ function Stories({ feature, planPath }: { feature: Feature; planPath: string }) 
           {group.outcome && <p className="muted">{group.outcome}</p>}
           {group.stories.map((story) => (
             <StoryBox key={story.key} story={story} planPath={planPath}
-              open={open.has(story.key)} onToggle={(isOpen) => toggle(story.key, isOpen)} />
+              open={open.has(story.key)} onToggle={(isOpen) => toggle(story, isOpen)} />
           ))}
         </section>
       ))}
@@ -141,8 +116,27 @@ function Stories({ feature, planPath }: { feature: Feature; planPath: string }) 
   );
 }
 
-function Plan({ feature }: { feature: Feature }) {
+/** Everything under the tabs. It has no title and no h1: the page has those. */
+function PlanBody({ feature }: { feature: Feature }) {
   const planPath = feature.documents.find((doc) => doc.kind === "plan_json")?.path;
+  const { data, error } = useApi<PlanAnswer>(planAddress(feature));
+  // Held here, so that a story stays open when it moves, or the file breaks for a moment.
+  const [opened, setOpened] = useState<Opened[]>([]);
+  if (!planPath) return <p>This feature has no plan.json, so there are no stories to list.</p>;
+  if (error?.status === 404) return <NoFeature id={feature.id} />;
+  if (!data) return error ? <LoadFailedText error={error} /> : <LoadingText />;
+  if (data.plan === null) {
+    return (
+      <>
+        <p className="attention">{data.error ?? "plan.json could not be read."}</p>
+        <p>Fix <code>{planPath}</code> and this page updates by itself.</p>
+      </>
+    );
+  }
+  return <Stories plan={data.plan} planPath={planPath} opened={opened} setOpened={setOpened} />;
+}
+
+function Plan({ feature }: { feature: Feature }) {
   useArrive();
   return (
     <>
@@ -153,8 +147,7 @@ function Plan({ feature }: { feature: Feature }) {
           <h1>Plan</h1>
           <PlanTabs feature={feature} />
         </div>
-        {planPath ? <Stories feature={feature} planPath={planPath} />
-          : <p>This feature has no plan.json, so there are no stories to list.</p>}
+        <PlanBody feature={feature} />
       </div>
     </>
   );

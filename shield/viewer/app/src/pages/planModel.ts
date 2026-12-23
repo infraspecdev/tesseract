@@ -1,3 +1,5 @@
+import type { StatusShape } from "../shell/StepMarker";
+
 // plan.json is written by hand and by agents, so it can hold anything. Everything
 // here takes `unknown` and keeps only what can be shown.
 
@@ -8,7 +10,8 @@ export interface DesignRef {
 }
 
 export interface Story {
-  /** Unique in the plan, and the same after other stories are added or moved. */
+  /** Unique in the plan, for React. To find a story again after the plan has
+   * changed, use `remember` and `findOpened`. */
   key: string;
   id: string | undefined;
   name: string;
@@ -33,8 +36,6 @@ export interface Group {
   total: number;
   stories: Story[];
 }
-
-export type StatusShape = "done" | "started" | "none" | "review" | "blocked" | "unknown";
 
 // A Map, because a status can be any string, "constructor" included.
 const STATUSES = new Map<string, { word: string; shape: StatusShape }>([
@@ -101,23 +102,57 @@ function toStory(story: Fields, key: string): Story {
 /** The same stories the server counts: every object in every epic's list. */
 function allStories(plan: Fields): { story: Story; milestone: string | undefined }[] {
   const raw = objects(plan.epics).flatMap((epic) => objects(epic.stories));
-  const uses = new Map<string, number>();
-  for (const { id } of raw) {
-    const known = text(id);
-    if (known) uses.set(known, (uses.get(known) ?? 0) + 1);
-  }
   const seen = new Map<string, number>();
   return raw.map((story) => {
-    const id = text(story.id);
-    let key = JSON.stringify([id]);
-    // No id, or one that another story has too: the name, and which of its kind.
-    if (!id || uses.get(id)! > 1) {
-      const kind = JSON.stringify([id ?? null, text(story.name) ?? null]);
-      seen.set(kind, (seen.get(kind) ?? 0) + 1);
-      key = `${kind}${seen.get(kind)}`;
-    }
-    return { story: toStory(story, key), milestone: text(story.milestone_id) };
+    const kind = JSON.stringify([text(story.id) ?? null, text(story.name) ?? null]);
+    seen.set(kind, (seen.get(kind) ?? 0) + 1);
+    return { story: toStory(story, `${kind}${seen.get(kind)}`), milestone: text(story.milestone_id) };
   });
+}
+
+/** What is kept about an opened story, to find it again when the plan changes. */
+export interface Opened {
+  id: string | undefined;
+  name: string;
+  content: string;
+  /** How many stories had this id and name, and which of those with this content it was. */
+  namesakes: number;
+  nth: number;
+  /** No other story had this id. */
+  onlyId: boolean;
+}
+
+// Not the status: that changes while the work goes on.
+const contentOf = ({ description, tasks, criteria }: Story) =>
+  JSON.stringify([description, tasks, criteria]);
+
+const namesakesOf = ({ id, name }: Pick<Story, "id" | "name">, stories: Story[]) =>
+  stories.filter((story) => story.id === id && story.name === name);
+
+export function remember(story: Story, stories: Story[]): Opened {
+  const namesakes = namesakesOf(story, stories);
+  const content = contentOf(story);
+  return {
+    id: story.id,
+    name: story.name,
+    content,
+    namesakes: namesakes.length,
+    nth: namesakes.filter((one) => contentOf(one) === content).findIndex((one) => one.key === story.key),
+    onlyId: story.id !== undefined && stories.filter((one) => one.id === story.id).length === 1,
+  };
+}
+
+export function findOpened(opened: Opened, stories: Story[]): Story | undefined {
+  const namesakes = namesakesOf(opened, stories);
+  const same = namesakes.filter((story) => contentOf(story) === opened.content);
+  if (same.length) return same[opened.nth] ?? same[0];
+  // Rewritten: the same place among as many namesakes as before.
+  if (namesakes.length) {
+    return namesakes.length === opened.namesakes ? namesakes[opened.nth] : undefined;
+  }
+  // Renamed: only if the id was, and still is, one story's own.
+  const withId = stories.filter((story) => story.id === opened.id);
+  return opened.onlyId && withId.length === 1 ? withId[0] : undefined;
 }
 
 /** The plan's milestones in its order, then the stories that belong to none. */

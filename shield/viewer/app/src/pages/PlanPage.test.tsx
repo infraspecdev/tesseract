@@ -164,3 +164,73 @@ it("shows not found for an unknown feature", () => {
   open(() => planOf(), feature, "/feature/nope/plan");
   screen.getByRole("heading", { level: 1, name: "nope was not found" });
 });
+
+const one = story("S1", { name: "One", description: "first" });
+const openNames = () =>
+  [...document.querySelectorAll("details")].filter((box) => box.open)
+    .map((box) => `${box.querySelector(".story-name")!.textContent}: ${box.querySelector(".story-text")?.textContent}`);
+
+const namesake = { name: "X", description: "mine" };
+const twin = { ...one, description: "other" };
+it.each<[string, object[], number, object[], string]>([
+  ["a story with the same id arrives", [one], 0, [story("S1", { name: "Copy" }), one], "One: first"],
+  ["a story with the same id leaves", [one, story("S1", { name: "Two" })], 0, [one], "One: first"],
+  ["a story with no id gets a namesake above it", [namesake], 0,
+    [{ name: "X", description: "new" }, namesake], "X: mine"],
+  ["a twin with the same id and name arrives above it", [one], 0, [twin, one], "One: first"],
+  ["a twin with the same id and name leaves", [twin, one], 1, [one], "One: first"],
+  ["it is renamed", [one], 0, [{ ...one, name: "Renamed" }], "Renamed: first"],
+  ["its description is rewritten", [one, story("S2")], 0,
+    [{ ...one, description: "new" }, story("S2")], "One: new"],
+])("keeps the opened story, and only that one, open when %s", async (_, before, mine, after, expected) => {
+  open(() => planOf(...before));
+  const boxes = await screen.findAllByRole("group");
+  await userEvent.click(boxes[mine].querySelector("summary")!);
+  await change(() => planOf(...after));
+  expect(openNames()).toEqual([expected]);
+});
+
+it("does not open the twin of an opened story that was removed", async () => {
+  const two = story("S1", { name: "Two" });
+  open(() => planOf(one, two));
+  await userEvent.click(await screen.findByText("One"));
+  await change(() => planOf(two));
+  expect(openNames()).toEqual([]);
+  await change(() => planOf(one, two));
+  expect(openNames()).toEqual(["One: first"]);
+});
+
+it("keeps a renamed story open when a namesake of its old name arrives", async () => {
+  open(() => planOf(one));
+  await userEvent.click(await screen.findByText("One"));
+  await change(() => planOf({ ...one, name: "Renamed" }));
+  await change(() => planOf(story("S1", { name: "One" }), { ...one, name: "Renamed" }));
+  expect(openNames()).toEqual(["Renamed: first"]);
+});
+
+it("stays closed once the reader closes it", async () => {
+  open(() => planOf(one));
+  await userEvent.click(await screen.findByText("One"));
+  await userEvent.click(screen.getByText("One"));
+  await change(() => planOf(story("S0"), one));
+  expect(openNames()).toEqual([]);
+});
+
+it.each([
+  ["loads", () => new Promise(() => {}), "Loading…"],
+  ["fails", () => new Response("", { status: 500 }), /answered with an error \(500\)/],
+  ["is not found", () => new Response("", { status: 404 }), /no feature named/],
+])("has one title and one h1 while the plan %s", async (_, answer, message) => {
+  open(answer);
+  await screen.findByText(message);
+  expect([...document.querySelectorAll("title")].map((title) => title.textContent)).toEqual(["Backlog plan - Shield"]);
+  expect(screen.getAllByRole("heading", { level: 1 }).map((h1) => h1.textContent)).toEqual(["Plan"]);
+});
+
+it("shows on each story that it opens, without saying it twice", async () => {
+  open(() => planOf(one));
+  await screen.findByText("One");
+  const chevron = document.querySelector("summary > .story-chevron")!;
+  expect(chevron.getAttribute("aria-hidden")).toBe("true");
+  expect(chevron).toBe(chevron.parentElement!.lastElementChild);
+});

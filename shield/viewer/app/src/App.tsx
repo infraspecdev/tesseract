@@ -5,7 +5,7 @@ import type { Index } from "./api/types";
 import { DocumentPage } from "./pages/DocumentPage";
 import { FeaturePage } from "./pages/FeaturePage";
 import { HomePage } from "./pages/HomePage";
-import { NotFound } from "./pages/NotFound";
+import { NotFound } from "./shell/NotFound";
 import { PlanPage } from "./pages/PlanPage";
 import { LoadFailed, Loading } from "./shell/LoadFailed";
 import { NotLiveBanner } from "./shell/NotLiveBanner";

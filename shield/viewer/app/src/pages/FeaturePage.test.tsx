@@ -104,3 +104,10 @@ it("shows not found for an unknown feature", () => {
   screen.getByRole("heading", { level: 1, name: "a/b was not found" });
   screen.getByText(/no feature/);
 });
+
+it("shows the dated run as the latest when an undated folder is listed first", () => {
+  open(makeFeature({
+    reviews: { prd: [], code: [], plan: [run("9-old", null, "Old"), run("new", "2026-05-29", "New")] },
+  }));
+  expect(links("Latest reviews")).toEqual([["Plan, 29 May 2026", `/doc/${FOLDER}/new/summary.md`]]);
+});

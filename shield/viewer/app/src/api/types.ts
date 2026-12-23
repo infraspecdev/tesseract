@@ -61,6 +61,12 @@ export interface Feature {
   stories: Stories | null;
 }
 
+/** The answer of /api/plan. */
+export interface PlanAnswer {
+  plan: unknown;
+  error: string | null;
+}
+
 export interface Index {
   docsDir: string;
   features: Feature[];
