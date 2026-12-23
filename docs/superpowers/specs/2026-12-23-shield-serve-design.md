@@ -1,6 +1,7 @@
 # Shield serve: a local viewer for Shield docs
 
-**Status:** Awaiting approval
+**Status:** Approved 2026-12-23
+**Mockup:** https://claude.ai/artifact/HRemPuhPY1w6So1N2KTwzG (private; the look and layout to match)
 **Scope:** PR 2 of 2. PR 1 (#106) took rendering out of the skills and removed `manifest.json`.
 **Version:** Shield 2.34.0
 
@@ -66,25 +67,31 @@ Reading docs/shield. Pages update as files change.
   something else has it, the next free port is used.
 - The command starts the server in the background and reports the URL. It runs until
   it is stopped or the Claude session ends. It does not open a browser.
-- A missing or empty folder is not an error. The dashboard says there are no features
+- A missing or empty folder is not an error. The home page says there are no features
   yet and suggests `/research` or `/prd`.
 
 ### Pages
 
 ```
-┌ Shield ─────────────── [ Search docs…        ] ┐
-│ Dashboard      backlog-20260527                │
-│ Design docs    Overview PRD TRD Plan LLDs Reviews
-│                ┌ contents ┐  ┌───────────────┐ │
-│ Features       │ Problem  │  │ document      │ │
-│  backlog       │ Goals    │  │               │ │
-│  plan-trd…     │ Stories  │  │               │ │
-└────────────────┴──────────┴──┴───────────────┴─┘
+┌ Shield ──────┬───────────────────────────────────────────┐
+│ [Search docs]│ Backlog                                   │
+│ All features │ ○────●────●────●────●    Component designs │
+│ Design docs  │ Research PRD TRD Plan Build     Reviews   │
+│              ├──────────┬────────────────────────────────┤
+│ Features     │ contents │ document                       │
+│  Backlog     │ §1 …     │                                │
+│  …           │ §2 …     │                                │
+│ Other files  │          │                                │
+│ Live         │          │                                │
+└──────────────┴──────────┴────────────────────────────────┘
 ```
+
+The line of steps, **Research, PRD, TRD, Plan, Build**, is the main idea. On the home page
+it shows how far each feature has got. Inside a feature it is also the menu.
 
 | Page | Shows |
 |---|---|
-| **Dashboard** | A card per feature, most recently updated first: Research, PRD, Plan and Implement steps, story progress, review counts, last update |
+| **All features** | The home page. A row per feature, newest start date first: the five steps, review counts, stories finished, start date |
 | **Feature overview** | Every document, story progress by milestone, the latest review of each type |
 | **Document** | The rendered Markdown with contents, linkable headings and diagrams |
 | **Plan** | Two views. **Stories:** milestones with their stories, status, priority, tasks, acceptance criteria and links to design sections and the PM tool. **Document:** `plan.md` |
@@ -92,13 +99,19 @@ Reading docs/shield. Pages update as files change.
 | **Design docs** | The project's canonical LLDs in `docs/lld/` |
 | **Search** | Matches in any document, grouped by feature, with the surrounding line |
 
-- "Implement" on a card is complete when every story is finished. It is in progress
+- Features are named from their folder, without the date: `backlog-20260527` is "Backlog,
+  started 27 May 2026". Without a date in the name, no start date is shown and the
+  feature sorts last. "Last updated" is not shown, because file times reset on a fresh clone.
+- An older `plan-architecture.md` counts as the TRD step when there is no `trd.md`.
+- "Build" is complete when every story is finished. It is in progress
   once any story is started, in review or finished, or when a code review exists.
 - Story progress counts finished stories, and shows how many are in review separately.
 - Markdown files Shield does not recognise are listed under "Other": in the feature for
   files such as `handoff.md`, and in the sidebar for files that belong to no feature.
   Files whose names start with a dot stay hidden.
 - Links between documents, such as `./trd.md#high-level-design`, open inside the viewer.
+- Light and dark themes follow the system setting.
+- Everything works by keyboard and at phone width. Status is never shown by colour alone.
 
 ### Heading links
 
@@ -109,7 +122,6 @@ Shield's templates give headings explicit anchors, such as
 - An explicit anchor is used as written and is not shown in the heading.
 - A heading without one gets the same anchor as on the old site.
 - The old site's anchor for an explicit heading still works, so saved links keep working.
-- Light and dark themes follow the system setting.
 
 ### Older and imperfect files
 
@@ -146,7 +158,7 @@ docs/lld/    ─┴─▶ Python server ──JSON + events──▶ React app i
 | `/api/plan?feature=` | The plan's epics, milestones and stories |
 | `/api/search?q=` | Matching lines, capped, reading the files on each query |
 | `/api/events` | Server-sent events that say which files changed |
-| `/api/health` | Shield version and the folder served, used to reuse a running viewer |
+| `/api/health` | The viewer installation and the folder served. A running viewer is reused only if both match, so an upgrade starts the new version |
 | `/files/` | Images that documents refer to |
 
 **Live updates:** the server checks file times about once a second and sends an event
@@ -201,7 +213,7 @@ Test-first throughout.
   older layouts, broken `plan.json`, and every rule under Safety.
 - **App (Vitest):** story grouping and progress, link handling, heading anchors,
   sanitising, and the cases under "Older and imperfect files".
-- **Browser (Playwright, in CI):** open the dashboard, follow a feature to its TRD, see
+- **Browser (Playwright, in CI):** open the home page, follow a feature to its TRD, see
   a diagram draw, search, and see an edit appear without a reload.
 - **Old site comparison, before anything is deleted:** every page the old renderer
   builds, for this repo and the example, must be reachable in the viewer with the same
