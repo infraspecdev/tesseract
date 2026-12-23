@@ -4,7 +4,8 @@ sends the user to /shield render.
 
 Skills write Markdown and JSON. Shield builds no HTML: /shield serve shows the
 files as they are. Features are found by scanning the folders (shield_index.py).
-/shield render only points to /shield serve now, so only its own file names it.
+/shield render only points to /shield serve now, so only its own file names it, in
+any of its forms: /shield render, /shield:render, shield:render or /render.
 
 A line that must mention HTML paths, such as reading an older project's HTML
 plan, can opt out with `render-check: allow`. Gitignore patterns (`**/...`) are
@@ -30,7 +31,11 @@ HTML_PATTERN = re.compile(
     r"|\b\w+_html\b|outputs/[^\s`]*\.html"
     r"|\b(?:index|prd|trd|plan|plan-architecture|summary|enhanced-\w+)\.html\b"
 )
-RENDER_COMMAND = re.compile(r"/shield[ :]render\b")
+# Its three names: /shield render, shield:render and /render. A path that holds one of
+# them, such as docs/render, /render-x or /render/x, is not the command.
+RENDER_COMMAND = re.compile(
+    r"(?<![\w.~/})\]$-])(?:/shield(?:\s*:\s*|\s+)render|shield:render|/render)\b(?![-/]|\.\w)",
+    re.IGNORECASE)
 
 
 def find_violations(root: Path) -> list[tuple[str, int, str]]:

@@ -34,6 +34,17 @@ def write(root: Path, rel: str, text: str) -> None:
     "render summary.md to summary.html",
     "To view it in a browser, run `/shield render`.",
     "/shield:render docs",
+    "run `/render` to view it",
+    "/render",
+    "**/render** builds the site",
+    "Run /Render.",
+    "/RENDER docs",
+    "the `shield:render` skill",
+    "Shield:Render",
+    "/shield  render",
+    "/Shield Render",
+    "/SHIELD:RENDER",
+    "/shield : render",
 ])
 def test_flags_rendering_and_manifest_steps(tmp_path, line):
     write(tmp_path, "skills/general/x/SKILL.md", f"intro\n{line}")
@@ -50,6 +61,22 @@ def test_flags_rendering_and_manifest_steps(tmp_path, line):
     "read `{plan_html}` <!-- render-check: allow -->",
     "   **/docs/shield/index.html",  # .gitignore pattern in init.md
     "   **/docs/shield/manifest.js",
+    "docs/render",
+    "`docs/render/x.md`",
+    "{output_dir}/render",
+    "~/render",
+    "../render",
+    "/render-x",
+    "/render/x",
+    "/render.md",
+    "/rendering",
+    "/shield render-x",
+    "docs/shield:render",
+    "my-shield:render",
+    "Shield renders nothing",
+    "/shield serve renders it",
+    "Shield: render nothing",
+    "skills/render",
 ])
 def test_allows_unrelated_lines(tmp_path, line):
     write(tmp_path, "skills/general/x/SKILL.md", line)
