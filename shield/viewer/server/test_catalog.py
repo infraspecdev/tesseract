@@ -313,3 +313,76 @@ def test_scan_output_is_unchanged(project):
 
     assert catalog.shield_index.scan(project.docs_dir) == before_scan
     assert snapshot() == before_files
+
+
+def _link(project, path, target):
+    """Make path (relative to the project root) a symlink to target."""
+    link = project.root / path
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(target, target_is_directory=target.is_dir())
+
+
+@pytest.fixture
+def outside(tmp_path_factory):
+    """A folder of secrets that is in neither docs folder."""
+    folder = tmp_path_factory.mktemp("outside").resolve()
+    (folder / "doc.md").write_text("Verdict: SECRET\n", encoding="utf-8")
+    (folder / "plan.json").write_text(_plan("done", "done"), encoding="utf-8")
+    (folder / "comments.json").write_text('{"verdict": "SECRET"}', encoding="utf-8")
+    (folder / "feature").mkdir()
+    (folder / "feature/prd.md").write_text("SECRET\n", encoding="utf-8")
+    return folder
+
+
+def test_links_leaving_the_docs_folders_are_left_out(project, outside):
+    run = _review(project)
+    _write(project, "docs/shield/f/prd.md")
+    _write(project, f"{run}/detailed/sre.md")
+    _link(project, "docs/shield/f/trd.md", outside / "doc.md")
+    _link(project, "docs/shield/f/notes.md", outside / "doc.md")
+    _link(project, "docs/shield/f/plan.json", outside / "plan.json")
+    _link(project, f"{run}/summary.md", outside / "doc.md")
+    _link(project, f"{run}/review-comments.json", outside / "comments.json")
+    _link(project, "docs/shield/linked-feature", outside / "feature")
+    _link(project, "docs/shield/root-note.md", outside / "doc.md")
+    _link(project, "docs/lld/x.md", outside / "doc.md")
+
+    index = catalog.build(project)
+
+    assert set(catalog.document_paths(index)) == {
+        "docs/shield/f/prd.md", f"{run}/detailed/sre.md"}
+    [feature] = index["features"]
+    assert _states(feature) == {
+        "research": "none", "prd": "done", "trd": "none", "plan": "none", "build": "none"}
+    assert feature["stories"] is None
+    assert feature["reviews"]["prd"][0]["summary"] is None
+    assert feature["reviews"]["prd"][0]["verdict"] is None
+    assert "SECRET" not in json.dumps(index)
+
+
+@pytest.mark.parametrize("name", ["summary.md", "review-comments.json"])
+def test_verdict_is_not_read_through_a_link_leaving_the_docs(project, outside, name):
+    """Each source on its own, so the other cannot hide a read."""
+    run = _review(project)
+    _write(project, f"{run}/detailed/sre.md")
+    target = "doc.md" if name == "summary.md" else "comments.json"
+    _link(project, f"{run}/{name}", outside / target)
+
+    assert _only_feature(project)["reviews"]["prd"][0]["verdict"] is None
+
+
+def test_links_staying_inside_the_docs_folders_still_work(project):
+    _write(project, "docs/lld/store.md")
+    _write(project, "docs/shield/shared/plan-source.json", _plan("done"))
+    _write(project, "docs/shield/shared/verdict.md", "Verdict: Ready\n")
+    _link(project, "docs/shield/f/trd.md", project.root / "docs/lld/store.md")
+    _link(project, "docs/shield/f/plan.json",
+          project.root / "docs/shield/shared/plan-source.json")
+    _link(project, f"{_review(project)}/summary.md",
+          project.root / "docs/shield/shared/verdict.md")
+
+    feature = _only_feature(project)
+
+    assert _paths(feature["documents"]) == ["docs/shield/f/trd.md", "docs/shield/f/plan.json"]
+    assert feature["stories"]["finished"] == 1
+    assert feature["reviews"]["prd"][0]["verdict"] == "Ready"

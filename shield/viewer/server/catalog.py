@@ -42,27 +42,30 @@ def _ref(project: Project, path: Path, kind: str) -> dict:
             "kind": kind, "format": path.suffix[1:]}
 
 
-def _markdown_files(folder: Path) -> Iterator[Path]:
+def _markdown_files(project: Project, folder: Path) -> Iterator[Path]:
     """Markdown under folder, skipping hidden entries and rendered output."""
     for parent, dirs, files in os.walk(folder):
         dirs[:] = sorted(d for d in dirs if d != "outputs" and not d.startswith("."))
         for name in sorted(files):
             path = Path(parent, name)
-            if name.endswith(".md") and not name.startswith(".") and path.is_file():
+            if name.endswith(".md") and not name.startswith(".") and path.is_file() \
+                    and project.contains(path):
                 yield path
 
 
-def _read_text(path: Path) -> str:
+def _read_text(project: Project, path: Path) -> str:
     """Empty if unreadable, so one bad file never takes down the index."""
+    if not project.contains(path):
+        return ""
     try:
         return path.read_text(encoding="utf-8", errors="replace")
     except OSError:
         return ""
 
 
-def _read_json(path: Path) -> object:
+def _read_json(project: Project, path: Path) -> object:
     try:
-        return json.loads(_read_text(path))
+        return json.loads(_read_text(project, path))
     except (ValueError, RecursionError):
         return None
 
@@ -79,21 +82,21 @@ def _title_and_start(folder_name: str) -> tuple[str, str | None]:
     return title[:1].upper() + title[1:], started
 
 
-def _verdict(run: Path) -> str | None:
-    comments = _read_json(run / "review-comments.json")
+def _verdict(project: Project, run: Path) -> str | None:
+    comments = _read_json(project, run / "review-comments.json")
     if isinstance(comments, dict) and isinstance(comments.get("verdict"), str):
         composite = comments.get("composite")
         if isinstance(composite, (int, float)):
             return f"{comments['verdict']}, {composite}"
         return comments["verdict"]
-    if match := _VERDICT.search(_read_text(run / "summary.md")):
+    if match := _VERDICT.search(_read_text(project, run / "summary.md")):
         return match[1].strip()[:_VERDICT_LIMIT].rstrip() or None
     return None
 
 
 def _review_run(project: Project, run: Path) -> dict | None:
     """One run's files by role, or None if it has nothing to open."""
-    files = list(_markdown_files(run))
+    files = list(_markdown_files(project, run))
     if not files:
         return None
     summary = next((p for p in files if p == run / "summary.md"), None)
@@ -109,7 +112,7 @@ def _review_run(project: Project, run: Path) -> dict | None:
         "id": run.name,
         "date": dated[1] if dated else None,
         "run": number,
-        "verdict": _verdict(run),
+        "verdict": _verdict(project, run),
         "summary": _ref(project, summary, "review") if summary else None,
         "enhanced": _ref(project, enhanced, "review") if enhanced else None,
         "reports": [_ref(project, p, "review") for p in reports],
@@ -117,9 +120,9 @@ def _review_run(project: Project, run: Path) -> dict | None:
     }
 
 
-def _stories(plan: Path) -> dict | None:
+def _stories(project: Project, plan: Path) -> dict | None:
     """Story counts, or None if the file does not hold a list of epics."""
-    data = _read_json(plan)
+    data = _read_json(project, plan)
     epics = data.get("epics") if isinstance(data, dict) else None
     if not isinstance(epics, list):
         return None
@@ -157,8 +160,8 @@ def _steps(documents: list[dict], stories: dict | None, has_code_review: bool) -
 def _feature(project: Project, scanned: dict) -> dict:
     folder = project.docs_dir / scanned["name"]
     title, started = _title_and_start(folder.name)
-    documents = [_ref(project, project.docs_dir / d["path"], d["kind"])
-                 for d in scanned["documents"]]
+    documents = [_ref(project, path, d["kind"]) for d in scanned["documents"]
+                 if project.contains(path := project.docs_dir / d["path"])]
 
     reviews, run_folders = {}, []
     for review_type in shield_index.REVIEW_TYPES:
@@ -169,14 +172,14 @@ def _feature(project: Project, scanned: dict) -> dict:
 
     listed = {d["path"] for d in documents}
     other = [
-        ref for path in _markdown_files(folder)
+        ref for path in _markdown_files(project, folder)
         if not any(path.is_relative_to(run) for run in run_folders)
         and not path.is_relative_to(project.lld_dir)
         and (ref := _ref(project, path, "other"))["path"] not in listed
     ]
 
     plan = next((d for d in documents if d["kind"] == "plan_json"), None)
-    stories = _stories(project.root / plan["path"]) if plan else None
+    stories = _stories(project, project.root / plan["path"]) if plan else None
     return {
         "id": folder.name,
         "title": title,
@@ -192,21 +195,24 @@ def _feature(project: Project, scanned: dict) -> dict:
 def build(project: Project) -> dict:
     """The whole index, JSON-ready, read fresh from disk."""
     scanned = shield_index.scan(project.docs_dir)["features"]
-    features = sorted((_feature(project, f) for f in scanned), key=lambda f: f["id"])
+    features = sorted(
+        (_feature(project, f) for f in scanned
+         if project.contains(project.docs_dir / f["name"])),
+        key=lambda f: f["id"])
     # Stable, so ties stay in id order. Undated features sort as "", so last.
     features.sort(key=lambda f: f["started"] or "", reverse=True)
 
     feature_folders = [project.docs_dir / f["id"] for f in features]
     other = [
         _ref(project, path, "other")
-        for path in _markdown_files(project.docs_dir)
+        for path in _markdown_files(project, project.docs_dir)
         if not any(path.is_relative_to(folder) for folder in feature_folders)
         and not path.is_relative_to(project.lld_dir)
     ]
     return {
         "docsDir": project.docs_dir.relative_to(project.root).as_posix(),
         "features": features,
-        "designDocs": [_ref(project, p, "lld") for p in _markdown_files(project.lld_dir)],
+        "designDocs": [_ref(project, p, "lld") for p in _markdown_files(project, project.lld_dir)],
         "other": other,
     }
 

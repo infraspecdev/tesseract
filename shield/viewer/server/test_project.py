@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from project import locate
+from project import Project, locate
 
 
 @pytest.fixture
@@ -67,3 +67,17 @@ def test_missing_folder_is_not_an_error(tmp):
 
     assert project.docs_dir == tmp / "nowhere/docs"
     assert project.root == tmp / "nowhere/docs"
+
+
+def test_contains_follows_links_before_deciding(tmp):
+    project = Project(root=tmp, docs_dir=tmp / "docs/shield")
+    project.docs_dir.mkdir(parents=True)
+    (tmp / "secret.md").write_text("secret", encoding="utf-8")
+    (project.docs_dir / "out.md").symlink_to(tmp / "secret.md")
+    (project.docs_dir / "loop.md").symlink_to(project.docs_dir / "loop.md")
+
+    assert project.contains(project.docs_dir / "a.md")
+    assert project.contains(project.lld_dir / "a.md")
+    assert not project.contains(project.docs_dir / "out.md")
+    assert not project.contains(project.docs_dir / "../../secret.md")
+    project.contains(project.docs_dir / "loop.md")  # does not raise

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -18,6 +19,14 @@ class Project:
     @property
     def lld_dir(self) -> Path:
         return self.root / "docs" / "lld"
+
+    def contains(self, path: Path) -> bool:
+        """True if path, with links followed, is inside a docs folder. Check this
+        before reading or serving a file, so a link cannot expose anything else."""
+        # realpath, not Path.resolve(): the latter raises on a link loop before 3.13.
+        real = Path(os.path.realpath(path))
+        return any(real.is_relative_to(os.path.realpath(folder))
+                   for folder in (self.docs_dir, self.lld_dir))
 
 
 def _nearest(start: Path, name: str) -> Path | None:
