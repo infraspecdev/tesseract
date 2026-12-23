@@ -89,8 +89,41 @@ def test_rendered_html_is_not_listed_beside_its_markdown(tmp_path):
 
 def test_non_features_are_skipped(tmp_path):
     (tmp_path / "empty").mkdir()
-    tree(tmp_path, "leftover/outputs/plan.html", "outputs/index.html", ".hidden/prd.md", "notes.md")
+    tree(tmp_path, "outputs/plan.html", ".hidden/prd.md", "notes.md")
     assert scan(tmp_path)["features"] == []
+
+
+GENERATED = '<html><body data-shield-root="../../">old</body></html>'
+
+
+def test_original_html_in_outputs_makes_a_feature(tmp_path):
+    # scripts/migrate_outputs.py leaves a feature like this if HTML was all it had.
+    tree(tmp_path, "f/outputs/plan.html", "f/outputs/prd.html")
+    (tmp_path / "f/outputs/prd.html").write_text(GENERATED)
+    os.utime(tmp_path / "f/outputs/plan.html", (1_700_000_000, 1_700_000_000))
+
+    f = feat(tmp_path)
+
+    assert f["documents"] == [{"kind": "plan", "path": "f/outputs/plan.html", "format": "html"}]
+    assert not any(f["artifacts"].values())
+    assert f["updated"] == "2023-11-14T22:13:20+00:00"
+
+
+def test_generated_pages_alone_do_not_make_a_feature(tmp_path):
+    # outputs/ is gitignored, so pages built on another branch survive a switch.
+    tree(tmp_path, "f/outputs/plan.html", "f/outputs/trd.html", "f/outputs/other.html", "f/note.txt")
+    for name in ("plan", "trd"):
+        (tmp_path / f"f/outputs/{name}.html").write_text(GENERATED)
+    assert scan(tmp_path)["features"] == []
+
+
+def test_feature_left_by_migrate_outputs_is_listed(tmp_path):
+    from migrate_outputs import apply_moves, plan_moves
+    tree(tmp_path, "f/plan/1-a/plan.html", "f/plan/1-a/architecture.html")
+    moves, _ = plan_moves(tmp_path / "f")
+    apply_moves(moves)
+    assert [(d["kind"], d["path"]) for d in feat(tmp_path)["documents"]] == [
+        ("plan", "f/outputs/plan.html"), ("architecture", "f/outputs/plan-architecture.html")]
 
 
 def test_missing_output_dir_is_empty(tmp_path):

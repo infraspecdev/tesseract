@@ -579,3 +579,13 @@ def test_file_deleted_after_it_was_listed_does_not_stop_the_index(project, monke
 
     assert feature["stories"] is None
     assert feature["reviews"]["prd"][0]["verdict"] is None
+
+
+def test_original_html_in_outputs_opens_and_generated_pages_do_not(project):
+    _write(project, "docs/shield/old/outputs/plan.html", "<h1>Plan</h1>")
+    _write(project, "docs/shield/built/outputs/plan.html", '<body data-shield-root="../../">')
+
+    index = catalog.build(project)
+
+    assert set(catalog.document_paths(index)) == {"docs/shield/old/outputs/plan.html"}
+    assert _states(index["features"][0])["plan"] == "done"

@@ -70,3 +70,29 @@ def test_sweep_sees_a_plan_the_manifest_missed(world):
     assert len(removed) == 1
     assert read_backlog(world["backlog"])["entries"] == []
     assert log.exists()
+
+
+def test_feature_with_only_an_original_html_plan_is_started_and_keeps_its_entries(world):
+    outputs = world["out"] / "auth" / "outputs"
+    outputs.mkdir()
+    (outputs / "plan.html").write_text("<h1>Session management</h1>")
+    before = world["backlog"].read_text()
+    [entry] = read_backlog(world["backlog"])["entries"]
+
+    view = cli("view", "--sweep", "--path", world["backlog"], "--output-dir", world["out"])
+    pruned = cli("eager-prune", entry["id"], "--path", world["backlog"], "--output-dir", world["out"])
+
+    assert (view.returncode, pruned.returncode) == (0, 0), view.stderr + pruned.stderr
+    assert "research –  prd –  plan –" in view.stdout  # as for other HTML-only plans
+    assert "has no plan.json" in pruned.stderr
+    assert lazy_sweep(backlog_path=world["backlog"], output_dir=world["out"],
+                      shield_json_path=world["root"] / "none.json") == []
+    assert world["backlog"].read_text() == before
+
+
+def test_feature_with_only_generated_pages_is_not_started(world):
+    outputs = world["out"] / "auth" / "outputs"
+    outputs.mkdir()
+    (outputs / "plan.html").write_text('<body data-shield-root="../../">')
+    view = cli("view", "--path", world["backlog"], "--output-dir", world["out"])
+    assert "not started" in view.stdout

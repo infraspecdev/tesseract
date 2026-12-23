@@ -71,7 +71,7 @@ HTML pages that `/shield render` built from the Markdown. No command builds them
 - HTML files that contain `data-shield-root=`, in `outputs/` and at the top of `{output_dir}`.
 - `manifest.js`, `shield.css`, `shield-nav.js` and `shield-dashboard.js` at the top of `{output_dir}`.
 
-Keep any other HTML, also in `outputs/`. It may be an original document, and the only copy. `/shield serve` shows an original PRD, TRD or plan from there when the feature has no Markdown version of it.
+Keep any other HTML, also in `outputs/`. It may be an original document, and the only copy. `/shield serve` shows an original PRD, TRD, plan or architecture document from there when the feature has no Markdown version of it, even if the feature has nothing else. Generated pages are never shown, and a folder with nothing else is not a feature.
 
 ## Reviews
 

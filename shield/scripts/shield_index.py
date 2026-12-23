@@ -21,6 +21,7 @@ import os
 import re
 import stat
 import sys
+from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -115,23 +116,25 @@ def _has_markdown(folder: Path) -> bool:
     return any(name.endswith(".md") for _, dirs, files in os.walk(folder) for name in (*dirs, *files))
 
 
-def _updated(feature: Path) -> str | None:
-    """Newest source file time, or None if no file is left. Rendered output is not a source."""
-    times = []
+def _sources(feature: Path) -> Iterator[str]:
+    """Every file of the feature outside outputs/. Rendered output is not a source."""
     for parent, dirs, files in os.walk(feature):
         if Path(parent) == feature:
             dirs[:] = [d for d in dirs if d != "outputs"]
-        for name in files:
-            try:
-                status = os.stat(os.path.join(parent, name))
-            except OSError:
-                continue
-            if stat.S_ISREG(status.st_mode):
-                times.append(status.st_mtime)
-    if not times:
-        return None
-    newest = max(times)
-    return datetime.fromtimestamp(newest, tz=timezone.utc).isoformat(timespec="seconds")
+        yield from (os.path.join(parent, name) for name in files)
+
+
+def _newest(files: Iterable[str | Path]) -> str | None:
+    """The time of the newest file, or None if no file is left."""
+    times = []
+    for file in files:
+        try:
+            status = os.stat(file)
+        except OSError:
+            continue
+        if stat.S_ISREG(status.st_mode):
+            times.append(status.st_mtime)
+    return datetime.fromtimestamp(max(times), tz=timezone.utc).isoformat(timespec="seconds") if times else None
 
 
 def _feature(feature: Path, output_dir: Path) -> dict | None:
@@ -146,12 +149,12 @@ def _feature(feature: Path, output_dir: Path) -> dict | None:
             if p.name.startswith("lld-") and p.name.endswith(".md") and os.path.isfile(p)]
     reviews = {rt: _reviews(feature, rt, output_dir) for rt in REVIEW_TYPES}
 
-    # outputs/ is gitignored and outlives branch switches, so HTML there never
-    # makes a folder a feature on its own.
     has_review = any(_has_markdown(run)
                      for rt in REVIEW_TYPES for run in review_runs(feature, rt))
-    updated = _updated(feature)
-    if not (sources or llds or has_review) or updated is None:
+    updated = _newest(_sources(feature)) or _newest(migrated.values())
+    # outputs/ is gitignored and outlives branch switches, so pages that Shield built
+    # there never make a folder a feature. An original document there does.
+    if not (sources or llds or has_review or migrated) or updated is None:
         return None
 
     found = {**sources, **migrated}
