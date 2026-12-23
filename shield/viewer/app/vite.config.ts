@@ -1,6 +1,7 @@
 import react from "@vitejs/plugin-react";
 import type { ProxyOptions } from "vite";
 import { defineConfig } from "vitest/config";
+import { licenses } from "./scripts/licenses";
 
 const viewer: ProxyOptions = {
   target: "http://127.0.0.1:4747",
@@ -15,13 +16,15 @@ const viewer: ProxyOptions = {
 };
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [react(), licenses()],
   server: { proxy: { "/api": viewer, "/files": viewer } },
   build: {
     outDir: "../dist",
     emptyOutDir: true,
     // The content security policy refuses fonts inlined as data: URLs.
     assetsInlineLimit: 0,
+    // Mermaid is this large. It is loaded only when there is a diagram to draw.
+    chunkSizeWarningLimit: 2000,
   },
   test: {
     environment: "jsdom", globals: true, unstubGlobals: true, include: ["src/**/*.test.{ts,tsx}"],
