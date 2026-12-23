@@ -1,0 +1,372 @@
+/* The header of a feature's pages */
+
+.feature-header {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  margin-bottom: 36px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+
+.feature-title {
+  align-self: flex-start;
+  color: var(--ink);
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 28px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.feature-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px 40px;
+}
+
+.feature-nav > nav {
+  flex: 1 1 340px;
+  max-width: 580px;
+  min-width: 0;
+}
+
+.trail {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.trail li {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+/* The line that joins the markers, from the first one's centre to the last one's. */
+.trail li::before {
+  position: absolute;
+  top: 11px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--line);
+  content: "";
+}
+
+.trail li:first-child::before {
+  left: 50%;
+}
+
+.trail li:last-child::before {
+  right: 50%;
+}
+
+.trail a,
+.trail .step-plain {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 56px;
+  color: var(--ink);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.trail .step-plain {
+  color: var(--muted);
+}
+
+.trail .step-marker {
+  position: relative;
+}
+
+.trail .step-name {
+  padding: 1px 8px;
+  border-radius: var(--radius);
+}
+
+.trail a:hover .step-name {
+  text-decoration: underline;
+}
+
+.trail .current .step-name {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.feature-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.feature-links a,
+.plan-tabs a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.feature-links a:hover,
+.plan-tabs a:hover {
+  text-decoration: underline;
+}
+
+.feature-links a[aria-current],
+.plan-tabs a[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.plan-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+/* The tabs above plan.md */
+.feature-header + .plan-tabs {
+  margin-bottom: 32px;
+}
+
+/* Overview */
+
+.columns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 40px 56px;
+}
+
+.column-main {
+  flex: 3 1 400px;
+  min-width: 0;
+}
+
+.column-side {
+  flex: 2 1 280px;
+  min-width: 0;
+}
+
+main section > h2 {
+  font-size: 22px;
+  line-height: 28px;
+}
+
+.columns section:first-child > h2,
+.column-side > h2 {
+  margin-top: 0;
+}
+
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rows li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 24px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.rows a {
+  flex: 0 1 220px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.rows span {
+  flex: 1 1 240px;
+  min-width: 0;
+}
+
+.milestone-summary {
+  margin-bottom: 20px;
+  overflow-wrap: anywhere;
+}
+
+.milestone-name {
+  font-weight: 600;
+}
+
+.attention {
+  color: var(--attention);
+  overflow-wrap: anywhere;
+}
+
+/* A section that a link leads to gets the focus, but it is not a control. */
+main section[tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+/* Plan */
+
+.plan {
+  max-width: 960px;
+}
+
+.page-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.page-head h1 {
+  margin: 0;
+}
+
+.milestone {
+  margin-bottom: 44px;
+  overflow-wrap: anywhere;
+}
+
+.milestone-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 32px;
+  margin-bottom: 8px;
+}
+
+.milestone-head h2 {
+  min-width: 0;
+  margin: 0;
+}
+
+.milestone-progress {
+  flex: 0 0 180px;
+  font-size: 15px;
+}
+
+.story {
+  border-bottom: 1px solid var(--line);
+}
+
+.story summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  min-height: 52px;
+  padding: 8px 0;
+  cursor: pointer;
+  list-style: none;
+}
+
+.story summary::-webkit-details-marker {
+  display: none;
+}
+
+.story summary > .step-marker {
+  flex: none;
+}
+
+.story-name {
+  flex: 1 1 260px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.story-status,
+.story-priority,
+.story-id {
+  flex: 0 1 92px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.story-priority {
+  flex-basis: 72px;
+}
+
+.story-id {
+  font-family: var(--mono);
+  font-size: 14px;
+}
+
+.story-body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 4px 0 24px 36px;
+}
+
+.story-body p {
+  margin: 0;
+}
+
+/* Plain text, with its own line breaks. */
+.story-text,
+.story-lists li {
+  white-space: pre-line;
+}
+
+.story-lists {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 40px;
+}
+
+.story-lists > div {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.story-body h3 {
+  margin: 0 0 8px;
+  font-size: 16px;
+}
+
+.story-body ul {
+  margin: 0;
+  padding-left: 20px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.story-body li {
+  margin-bottom: 8px;
+}
+
+.story-body .design-refs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+  padding: 0;
+  list-style: none;
+}
+
+/* Narrow screens */
+
+@media (max-width: 799px) {
+  .feature-nav > nav {
+    flex-basis: 100%;
+  }
+
+  .trail .step-name {
+    padding-inline: 4px;
+  }
+
+  .story-body {
+    padding-left: 0;
+  }
+}

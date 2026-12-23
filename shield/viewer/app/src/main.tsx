@@ -5,6 +5,7 @@ import "@fontsource/atkinson-hyperlegible-next/700.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/document.css";
+import "./styles/feature.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";

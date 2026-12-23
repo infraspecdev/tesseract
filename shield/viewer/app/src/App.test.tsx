@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { App } from "./App";
-import { FakeEventSource, fakeFetch, makeIndex, useFakeEventSource } from "./test/fakes";
+import { FakeEventSource, fakeFetch, makeFeature, makeIndex, useFakeEventSource } from "./test/fakes";
 
 beforeEach(useFakeEventSource);
 afterEach(() => void vi.useRealTimers());
@@ -12,19 +12,21 @@ const open = (address: string) => {
 
 it.each([
   ["/", "All features"],
-  ["/feature/a%20%231", "Feature"],
-  ["/feature/a%20%231/plan", "Plan"],
+  ["/feature/a%20%231", "Overview", "A #1 overview"],
+  ["/feature/a%20%231/plan", "Plan", "A #1 plan"],
   ["/doc/docs/shield/100%25%20%231.md", "100% #1"],
   ["/design-docs", "Design docs"],
   ["/search?q=x", "Search"],
   ["/nothing/here", "Page not found"],
-])("opens %s", async (address, heading) => {
+])("opens %s", async (address, heading, title = heading) => {
   fakeFetch((url) => url.startsWith("/api/document")
     ? { path: "docs/shield/100% #1.md", title: "100% #1", kind: "other", format: "md", text: "Text" }
-    : makeIndex());
+    : url.startsWith("/api/plan") ? { plan: null, error: null }
+    : makeIndex({ features: [makeFeature({ id: "a #1", title: "A #1" })] }));
+  vi.stubGlobal("scrollTo", vi.fn());
   open(address);
   await screen.findByRole("heading", { level: 1, name: heading });
-  expect(document.title).toBe(`${heading} - Shield`);
+  expect(document.title).toBe(`${title} - Shield`);
 });
 
 it("says what failed when the first load fails, and shows the page once it works", async () => {

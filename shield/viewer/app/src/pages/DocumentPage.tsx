@@ -1,13 +1,16 @@
-import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { useLocation, useNavigationType } from "react-router-dom";
+import { Component, useMemo, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { DocumentText } from "../api/types";
+import type { DocumentText, Index } from "../api/types";
 import type { Heading } from "../markdown/anchors";
 import { Contents } from "../markdown/Contents";
 import { Markdown } from "../markdown/Markdown";
-import { decodePart, pathSegments } from "../paths";
-import { LoadFailed } from "../shell/LoadFailed";
+import { decodePart, featureOf, pathSegments } from "../paths";
+import { currentStep, FeatureHeader } from "../shell/FeatureHeader";
+import { LoadFailed, Loading } from "../shell/LoadFailed";
+import { useArrive } from "../shell/useArrive";
 import { NotFound } from "./NotFound";
+import { PlanTabs } from "./PlanPage";
 
 const fileName = (path: string) => path.split("/").at(-1);
 
@@ -25,34 +28,6 @@ function findTarget(article: HTMLElement, hash: string, search: string): HTMLEle
   if (!line) return undefined;
   return [...article.querySelectorAll<HTMLElement>("[data-line]")]
     .findLast((element) => Number(element.dataset.line) <= line);
-}
-
-const READER_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"];
-
-/** Scrolls to the target, and keeps it in place while diagrams above it are still
- * being drawn. Stops as soon as the reader does anything. Returns how to stop. */
-function goTo(target: HTMLElement, article: HTMLElement): () => void {
-  for (let box = target.closest("details"); box; box = box.parentElement?.closest("details") ?? null) {
-    box.open = true;
-  }
-  target.scrollIntoView();
-  // As a followed link does, so that Tab goes on from here.
-  if (!target.hasAttribute("tabindex")) target.tabIndex = -1;
-  target.focus({ preventScroll: true });
-
-  const isDrawing = () => article.querySelector('[aria-busy="true"]') !== null;
-  if (!isDrawing()) return () => {};
-  const observer = new ResizeObserver(() => {
-    target.scrollIntoView();
-    if (!isDrawing()) stop();
-  });
-  const stop = () => {
-    observer.disconnect();
-    READER_MOVES.forEach((name) => window.removeEventListener(name, stop));
-  };
-  observer.observe(article);
-  READER_MOVES.forEach((name) => window.addEventListener(name, stop, { passive: true }));
-  return stop;
 }
 
 /** An HTML document, ready for a frame's srcdoc. There, "#x" would lead to this page's
@@ -76,18 +51,11 @@ function HtmlFrame({ title, text }: { title: string; text: string }) {
 }
 
 function DocumentBody({ document: { path, title, format, text } }: { document: DocumentText }) {
-  const { hash, search, key } = useLocation();
-  const isReturning = useNavigationType() === "POP";
+  const { hash, search } = useLocation();
   const article = useRef<HTMLElement>(null);
   const [headings, setHeadings] = useState<Heading[]>();
 
-  // Once per visit, and not when the text changes: the reader stays where they are.
-  useEffect(() => {
-    const target = findTarget(article.current!, hash, search);
-    if (target) return goTo(target, article.current!);
-    // When going back or reloading, the browser puts the page where it was.
-    if (!isReturning) window.scrollTo(0, 0);
-  }, [key]);
+  useArrive({ root: article, find: (root) => findTarget(root, hash, search) });
 
   const isMarkdown = format === "md";
   const ownTitle = isMarkdown ? headings?.find(({ level }) => level === 1)?.text : undefined;
@@ -136,8 +104,7 @@ class DocumentBoundary extends Component<
   }
 }
 
-export function DocumentPage() {
-  const path = pathSegments(useLocation().pathname).slice(1).join("/");
+function Document({ path }: { path: string }) {
   const { data, error } = useApi<DocumentText>(`/api/document?path=${encodeURIComponent(path)}`);
   if (error?.status === 404) return <NotFound path={path} />;
   if (data) {
@@ -148,5 +115,19 @@ export function DocumentPage() {
     );
   }
   if (error) return <LoadFailed title={`${fileName(path)} could not be loaded`} error={error} />;
-  return <><title>Shield</title><p className="muted">Loading…</p></>;
+  return <Loading />;
+}
+
+export function DocumentPage({ index }: { index?: Index }) {
+  const path = pathSegments(useLocation().pathname).slice(1).join("/");
+  const feature = index && featureOf(index, path);
+  const isPlanDocument = feature?.documents.some(
+    (doc) => doc.path === path && doc.kind === "plan" && doc.format === "md");
+  return (
+    <>
+      {feature && <FeatureHeader feature={feature} current={currentStep(feature, path)} />}
+      {feature && isPlanDocument && <PlanTabs feature={feature} />}
+      <Document path={path} />
+    </>
+  );
 }

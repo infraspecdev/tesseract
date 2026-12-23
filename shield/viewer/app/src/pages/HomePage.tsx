@@ -1,11 +1,9 @@
 import { Link } from "react-router-dom";
 import type { Feature, Index, Step } from "../api/types";
 import { encodePath } from "../paths";
+import { formatDate } from "../shell/formatDate";
+import { Progress } from "../shell/Progress";
 import { STEP_TITLES, StepMarker, stepLabel } from "../shell/StepMarker";
-
-const dateFormat = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric", month: "short", year: "numeric", timeZone: "UTC",
-});
 
 function reviewCount(feature: Feature, step: Step): string | undefined {
   // The reviews of the code belong to the build step.
@@ -23,10 +21,7 @@ function StoryProgress({ feature }: { feature: Feature }) {
   }
   return (
     <>
-      {stories.finished} of {stories.total}
-      <div className="progress">
-        <div style={{ width: `${(100 * stories.finished) / stories.total}%` }} />
-      </div>
+      <Progress finished={stories.finished} total={stories.total} />
       {stories.inReview > 0 && <div className="note">{stories.inReview} in review</div>}
     </>
   );
@@ -38,7 +33,7 @@ function FeatureRow({ feature }: { feature: Feature }) {
       <th scope="row">
         <Link to={`/feature/${encodePath(feature.id)}`}>{feature.title}</Link>
         {feature.started &&
-          <div className="started">Started {dateFormat.format(new Date(feature.started))}</div>}
+          <div className="started">Started {formatDate(feature.started)}</div>}
       </th>
       {feature.steps.map((step) => (
         <td key={step.name} className="step">

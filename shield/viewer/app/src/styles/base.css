@@ -225,6 +225,17 @@ main {
   stroke-width: 2;
 }
 
+.marker-blocked {
+  fill: var(--attention);
+}
+
+.marker-unknown {
+  fill: var(--ground);
+  stroke: var(--outline);
+  stroke-width: 2;
+  stroke-dasharray: 4 3.85;
+}
+
 .marker-tick {
   fill: none;
   stroke: var(--ground);

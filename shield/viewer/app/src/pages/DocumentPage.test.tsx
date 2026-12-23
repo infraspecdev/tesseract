@@ -4,7 +4,7 @@ import { Link, MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LiveProvider } from "../api/live";
 import * as markdown from "../markdown/Markdown";
-import { FakeEventSource, fakeFetch, useFakeEventSource } from "../test/fakes";
+import { FakeEventSource, fakeFetch, makeFeature, makeIndex, useFakeEventSource } from "../test/fakes";
 import { DocumentPage } from "./DocumentPage";
 
 const PATH = "docs/shield/a #1/trd.md";
@@ -216,4 +216,29 @@ it("names the file when it cannot be shown, keeps the app, and recovers when it 
   serve(`${TEXT}more`);
   await change();
   await title("Doc title");
+});
+
+it("heads a feature's document with the feature, and plan.md with the plan's tabs", async () => {
+  const folder = "docs/shield/backlog-20260527";
+  const index = makeIndex({
+    features: [makeFeature({
+      documents: [
+        { path: `${folder}/plan.md`, title: "Plan", kind: "plan", format: "md" },
+        { path: `${folder}/plan.json`, title: "Plan", kind: "plan_json", format: "json" },
+      ],
+    })],
+  });
+  missing();
+  render(
+    <MemoryRouter initialEntries={[`/doc/${folder}/plan.md`]}>
+      <LiveProvider><DocumentPage index={index} /></LiveProvider>
+    </MemoryRouter>,
+  );
+  // Also while the document itself is missing.
+  await title("plan.md was not found");
+  screen.getByRole("navigation", { name: "Steps of Backlog" });
+  const tab = screen.getByRole("link", { name: "Document" });
+  expect(tab.getAttribute("aria-current")).toBe("page");
+  expect(screen.getByRole("link", { name: "Stories" }).getAttribute("href"))
+    .toBe("/feature/backlog-20260527/plan");
 });

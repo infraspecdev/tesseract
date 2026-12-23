@@ -12,3 +12,5 @@ export function LoadFailed({ title, error }: { title: string; error: ApiError })
     </>
   );
 }
+
+export const Loading = () => <><title>Shield</title><p className="muted">Loading…</p></>;

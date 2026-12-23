@@ -3,9 +3,11 @@ import { useApi } from "./api/client";
 import { LiveProvider } from "./api/live";
 import type { Index } from "./api/types";
 import { DocumentPage } from "./pages/DocumentPage";
+import { FeaturePage } from "./pages/FeaturePage";
 import { HomePage } from "./pages/HomePage";
 import { NotFound } from "./pages/NotFound";
-import { LoadFailed } from "./shell/LoadFailed";
+import { PlanPage } from "./pages/PlanPage";
+import { LoadFailed, Loading } from "./shell/LoadFailed";
 import { NotLiveBanner } from "./shell/NotLiveBanner";
 import { Sidebar } from "./shell/Sidebar";
 
@@ -23,9 +25,9 @@ function Pages({ index }: { index: Index }) {
   return (
     <Routes>
       <Route path="/" element={<HomePage index={index} />} />
-      <Route path="/feature/:id" element={<TitleOnly title="Feature" />} />
-      <Route path="/feature/:id/plan" element={<TitleOnly title="Plan" />} />
-      <Route path="/doc/*" element={<DocumentPage />} />
+      <Route path="/feature/:id" element={<FeaturePage index={index} />} />
+      <Route path="/feature/:id/plan" element={<PlanPage index={index} />} />
+      <Route path="/doc/*" element={<DocumentPage index={index} />} />
       <Route path="/design-docs" element={<TitleOnly title="Design docs" />} />
       <Route path="/search" element={<TitleOnly title="Search" />} />
       <Route path="*" element={<NotFound />} />
@@ -42,7 +44,7 @@ function Shell() {
         <NotLiveBanner />
         {index ? <Pages index={index} />
           : error ? <LoadFailed title="The docs could not be loaded" error={error} />
-          : <><title>Shield</title><p className="muted">Loading…</p></>}
+          : <Loading />}
       </main>
     </div>
   );
