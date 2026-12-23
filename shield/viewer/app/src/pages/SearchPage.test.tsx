@@ -3,9 +3,9 @@ import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { LiveProvider } from "../api/live";
-import type { SearchAnswer, SearchResult } from "../api/types";
+import type { DocRef, Index, SearchAnswer, SearchResult } from "../api/types";
 import { Sidebar } from "../shell/Sidebar";
-import { FakeEventSource, fakeFetch, makeIndex, useFakeEventSource } from "../test/fakes";
+import { FakeEventSource, fakeFetch, makeFeature, makeIndex, useFakeEventSource } from "../test/fakes";
 import { SearchPage } from "./SearchPage";
 
 beforeEach(() => {
@@ -31,12 +31,12 @@ function Spy() {
   navigate = useNavigate();
   return null;
 }
-const open = (address: string) => render(
+const open = (address: string, index: Index = INDEX) => render(
   <MemoryRouter initialEntries={[address]}>
     <Spy />
     <LiveProvider>
-      <Sidebar index={INDEX} />
-      <main><SearchPage index={INDEX} /></main>
+      <Sidebar index={index} />
+      <main><SearchPage index={index} /></main>
     </LiveProvider>
   </MemoryRouter>,
 );
@@ -169,4 +169,104 @@ it("updates when files change, and says so when the search fails", async () => {
   await settle();
   screen.getByText(/The viewer answered with an error \(500\)\./);
   expect(status()).toBe("");
+});
+
+const FOLDER = "docs/shield/backlog-20260527";
+const doc = (path: string, title: string, kind: DocRef["kind"] = "other"): DocRef =>
+  ({ path, title, kind, format: path.endsWith(".json") ? "json" : "md" });
+
+const NAMED = makeIndex({
+  features: [makeFeature({
+    title: "Straße work",
+    documents: [
+      doc(`${FOLDER}/trd.md`, "TRD", "trd"),
+      doc(`${FOLDER}/plan.json`, "Plan", "plan_json"),
+    ],
+    other: [doc(`${FOLDER}/notes/spike results.md`, "spike results")],
+    reviews: {
+      prd: [], code: [],
+      plan: [{
+        id: "2026-05-27", date: "2026-05-27", run: 1, verdict: null, enhanced: null, other: [],
+        summary: doc(`${FOLDER}/reviews/plan/2026-05-27/summary.md`, "summary", "review"),
+        reports: [doc(`${FOLDER}/reviews/plan/2026-05-27/detailed/agile-coach.md`, "agile coach", "review")],
+      }],
+    },
+  })],
+  designDocs: [doc("docs/lld/lld-store.md", "store", "lld")],
+  other: [doc("docs/shield/animal notes.md", "animal notes")],
+});
+
+/** The links under "Names", each with what is said about it. */
+const names = () => {
+  const section = screen.queryByRole("region", { name: "Names" });
+  return [...(section?.querySelectorAll("li") ?? [])].map((item) => {
+    const link = item.querySelector("a")!;
+    return [link.textContent, link.getAttribute("href"), item.querySelector("span")!.textContent];
+  });
+};
+
+async function search(query: string, found: SearchResult[] = [], index = NAMED) {
+  fakeFetch(() => answer(found));
+  open(`/search?q=${encodeURIComponent(query)}`, index);
+  await settle();
+}
+
+it.each([
+  ["a feature by its title, folded as text is", "STRASSE",
+    ["Straße work", "/feature/backlog-20260527", "Feature, backlog-20260527"]],
+  ["a feature by its folder", "log-2026",
+    ["Straße work", "/feature/backlog-20260527", "Feature, backlog-20260527"]],
+  ["a document by its title or file name", "trd",
+    ["TRD", `/doc/${FOLDER}/trd.md`, "Straße work, trd.md"]],
+  ["plan.json, which opens the stories", "plan.json",
+    ["Plan", "/feature/backlog-20260527/plan", "Straße work, plan.json"]],
+  ["another file of a feature, by several words as one phrase", "spike results",
+    ["spike results", `/doc/${FOLDER}/notes/spike%20results.md`, "Straße work, spike results.md"]],
+  ["a review report", "agile",
+    ["agile coach", `/doc/${FOLDER}/reviews/plan/2026-05-27/detailed/agile-coach.md`,
+      "Straße work, Plan review 27 May 2026, agile-coach.md"]],
+  ["a design doc", "lld-st", ["store", "/doc/docs/lld/lld-store.md", "Design docs, lld-store.md"]],
+  ["another file", "animal",
+    ["animal notes", "/doc/docs/shield/animal%20notes.md", "Other files, animal notes.md"]],
+])("finds %s", async (_, query, row) => {
+  await search(query);
+  expect(names()).toEqual([row]);
+  expect(status()).toBe(`1 name for “${query}”`);
+});
+
+it("does not take the words of a query apart", async () => {
+  await search("results spike");
+  expect(names()).toEqual([]);
+  expect(status()).toBe("No matches for “results spike”");
+});
+
+it("puts names before the text matches, and counts them apart", async () => {
+  fakeFetch(() => answer([result()], false, { [`${FOLDER}/trd.md`]: 3 }));
+  open("/search?q=or", NAMED);
+  await settle();
+  expect(status()).toBe("2 names and 4 matches for “or”");
+  expect(screen.getAllByRole("heading", { level: 2 }).map((heading) => heading.textContent))
+    .toEqual(["Names", "Straße work"]);
+
+  fakeFetch(() => answer([result()], true));
+  FakeEventSource.open[0].change();
+  await settle();
+  expect(status()).toBe("2 names for “or”. Showing the first 1 matches");
+});
+
+it("lists twenty names, and says how many more there are", async () => {
+  const other = Array.from({ length: 23 }, (_, i) => doc(`docs/shield/zebra-${i}.md`, `zebra ${i}`));
+  await search("zebra", [], makeIndex({ other }));
+  expect(names()).toHaveLength(20);
+  expect(status()).toBe("23 names for “zebra”");
+  screen.getByText("3 more names match.");
+});
+
+it("lists a file once, and no names for a query too short to search", async () => {
+  const lld = doc("docs/lld/lld-store.md", "store", "lld");
+  await search("store", [], makeIndex({ features: [makeFeature({ documents: [lld] })], designDocs: [lld] }));
+  expect(names()).toEqual([["store", "/doc/docs/lld/lld-store.md", "Backlog, lld-store.md"]]);
+  act(() => void navigate("/search?q=s"));
+  await settle();
+  expect(names()).toEqual([]);
 });

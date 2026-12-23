@@ -4,12 +4,28 @@ import type { Index, SearchAnswer, SearchResult } from "../api/types";
 import { docUrl } from "../markdown/links";
 import { count } from "../shell/count";
 import { LoadFailedText } from "../shell/LoadFailed";
+import { Rows } from "../shell/Rows";
 import { Section } from "../shell/Section";
 import { useArrive } from "../shell/useArrive";
 import { excerpt } from "./searchMatch";
+import { findNames, type Name } from "./searchNames";
 
 /** The server does not search for less. */
 const SHORTEST = 2;
+/** So that the names do not push the text matches far down. */
+const MOST_NAMES = 20;
+
+function Names({ names }: { names: Name[] }) {
+  if (names.length === 0) return null;
+  const more = names.length - MOST_NAMES;
+  return (
+    <Section title="Names">
+      <Rows rows={names.slice(0, MOST_NAMES)} />
+      {more > 0 &&
+        <p className="muted">{count(more, "more name matches", "more names match")}.</p>}
+    </Section>
+  );
+}
 
 /** The results by feature, then design docs and other files. The server sends them
  * in that order. */
@@ -68,12 +84,16 @@ export function SearchPage({ index }: { index: Index }) {
   // The answer holds at most five lines of a document, and says how many it left out.
   const total = answer &&
     Object.values(answer.more).reduce((sum, more) => sum + more, answer.results.length);
+  const names = isShort ? [] : findNames(index, query);
+  const named = names.length > 0 ? count(names.length, "name") : "";
+  const counted = [named, total ? count(total, "match", "matches") : ""].filter(Boolean).join(" and ");
   const status =
     isShort ? "Type at least two characters in the search box."
     : !answer ? (error ? "" : `Searching for “${query}”…`)
-    : answer.truncated ? `Showing the first ${answer.results.length} matches`
-    : total === 0 ? `No matches for “${query}”`
-    : `${count(total!, "match", "matches")} for “${query}”`;
+    : answer.truncated
+      ? `${named && `${named} for “${query}”. `}Showing the first ${answer.results.length} matches`
+    : counted ? `${counted} for “${query}”`
+    : `No matches for “${query}”`;
 
   return (
     <div className="listing">
@@ -82,6 +102,7 @@ export function SearchPage({ index }: { index: Index }) {
       {/* Always here, so that screen readers hear it change. */}
       <p className="muted" role="status">{status}</p>
       {!isShort && !answer && error && <LoadFailedText error={error} />}
+      <Names names={names} />
       {answer && groups(index, answer.results).map(([key, group]) => (
         <Section key={key} title={group.title}>
           <ul className="results">

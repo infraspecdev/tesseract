@@ -17,12 +17,18 @@ const REACH = 20;
 const fold = (char: string) =>
   char === "ı" ? char : char.toLowerCase().toUpperCase().toLowerCase();
 
+const folded = (text: string) => Array.from(text, fold).join("");
+
+/** Whether query is in text, as one phrase. */
+export const matches = (text: string, query: string): boolean =>
+  folded(text).includes(folded(query.trim()));
+
 /** The parts of text that match, as [start, end] in text itself. Folding can change
  * a length, so each folded position remembers the character it came from. */
-function matches(text: string, query: string): [number, number][] {
-  const needle = Array.from(query.trim(), fold).join("");
+function places(text: string, query: string): [number, number][] {
+  const needle = folded(query.trim());
   if (!needle) return [];
-  let folded = "", at = 0;
+  let haystack = "", at = 0;
   const starts: number[] = [], ends: number[] = [];
   for (const char of text) {
     const small = fold(char);
@@ -30,13 +36,13 @@ function matches(text: string, query: string): [number, number][] {
       starts.push(at);
       ends.push(at + char.length);
     }
-    folded += small;
+    haystack += small;
     at += char.length;
   }
 
   const found: [number, number][] = [];
   // From the next position on, so that matches which overlap are found too.
-  for (let i = folded.indexOf(needle); i >= 0; i = folded.indexOf(needle, i + 1)) {
+  for (let i = haystack.indexOf(needle); i >= 0; i = haystack.indexOf(needle, i + 1)) {
     const start = starts[i], end = ends[i + needle.length - 1];
     const last = found.at(-1);
     // Matches can touch or overlap.
@@ -72,7 +78,7 @@ function cutEnd(text: string, to: number, earliest: number): number {
 /** The line in parts, with the matches of query marked. A very long line is cut,
  * so that its first match is in view. */
 export function excerpt(text: string, query: string): Part[] {
-  const found = matches(text, query);
+  const found = places(text, query);
   let from = 0, to = text.length;
   if (text.length > LONGEST) {
     const [start, end] = found[0] ?? [0, 0];
