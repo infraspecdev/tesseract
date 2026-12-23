@@ -108,7 +108,6 @@ Omit the `### Qualitative` section entirely for fully deterministic evals; the r
 | 02 | architecture-flows-prompting | Right prompting for flow-heavy vs trivial features |
 | 03 | story-types-rewrite | new/enhancement/existing assignment for rewrites |
 | 04 | walk-order | Terminologies deferral, §5 placement, story-coverage trigger |
-| 05 | end-to-end-render | `/prd`, then `/shield render`: TOC, sections, Type labels, mermaid in prd.html |
 
 ### Index — writing-style
 
@@ -154,6 +153,13 @@ These run the real `/review` with live subagent dispatch, so they are slow (~10�
 | # | Name | Measures |
 |---|---|---|
 | 01 | ai-engineer-per-step | Per-step review picks the AI reviewer for LLM call code, not for docs or scripts |
+
+### Index — viewer
+
+| # | Name | Measures |
+|---|---|---|
+| 01 | serve | `/shield serve` starts the viewer for a folder, reports its address, serves the project's features, and writes no files |
+| 02 | render-points-to-serve | `/shield render` points to `/shield serve`, builds no HTML, and leaves old generated HTML alone |
 
 ### Index — init
 
