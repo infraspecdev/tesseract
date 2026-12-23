@@ -1,48 +1,21 @@
-import { useId, useRef, type ReactNode } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { useRef } from "react";
+import { useLocation } from "react-router-dom";
 import { useApi } from "../api/client";
-import type { DocRef, Feature, Index, PlanAnswer, ReviewType } from "../api/types";
+import type { DocRef, Feature, Index, PlanAnswer } from "../api/types";
 import { docUrl } from "../markdown/links";
 import { pathSegments } from "../paths";
-import { FeatureHeader, latestRuns, planUrl, runUrl } from "../shell/FeatureHeader";
-import { formatDate } from "../shell/formatDate";
+import { count } from "../shell/count";
+import { FeatureHeader, planUrl } from "../shell/FeatureHeader";
 import { Progress } from "../shell/Progress";
 import { NotFound } from "../shell/NotFound";
 import { planAddress } from "../shell/PlanTabs";
+import { latestRuns, REVIEW_TITLES, runName, runUrl } from "../shell/reviews";
+import { Rows } from "../shell/Rows";
+import { Section } from "../shell/Section";
 import { useArrive } from "../shell/useArrive";
 import { groupByMilestone, milestoneTitle, type Group } from "./planModel";
 
 const DESIGNS = "component-designs";
-const REVIEW_TITLES: Record<ReviewType, string> = { prd: "PRD", plan: "Plan", code: "Code" };
-
-const count = (number: number, one: string, many = `${one}s`) =>
-  `${number} ${number === 1 ? one : many}`;
-
-function Section({ id, title, className, children }: {
-  id?: string; title: string; className?: string; children: ReactNode;
-}) {
-  const headingId = useId();
-  return (
-    <section id={id} className={className} aria-labelledby={headingId}>
-      <h2 id={headingId}>{title}</h2>
-      {children}
-    </section>
-  );
-}
-
-function Rows({ rows }: { rows: { to: string; name: string; about: string }[] }) {
-  return (
-    <ul className="rows">
-      {rows.map(({ to, name, about }) => (
-        <li key={name + to}>
-          <Link to={to}>{name}</Link>
-          <span>{about}</span>
-        </li>
-      ))}
-    </ul>
-  );
-}
-
 function documentRows(feature: Feature, groups: Group[]) {
   const hasStories = feature.documents.some((doc) => doc.kind === "plan_json");
   const fileName = ({ path }: DocRef) => path.split("/").at(-1)!;
@@ -66,11 +39,9 @@ function documentRows(feature: Feature, groups: Group[]) {
 
 function reviewRows(feature: Feature) {
   return latestRuns(feature).map(({ type, run, runs }) => {
-    const when = run.date === null ? run.id
-      : formatDate(run.date) + (run.run > 1 ? `, run ${run.run}` : "");
     const earlier = runs > 1 ? `. ${count(runs - 1, "earlier run")}` : "";
     return {
-      to: runUrl(run), name: `${REVIEW_TITLES[type]}, ${when}`,
+      to: runUrl(run), name: `${REVIEW_TITLES[type]}, ${runName(run)}`,
       about: (run.verdict ?? "No verdict") + earlier,
     };
   });

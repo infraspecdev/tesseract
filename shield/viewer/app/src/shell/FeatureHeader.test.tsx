@@ -3,7 +3,8 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it } from "vitest";
 import type { DocRef, Feature, ReviewRun } from "../api/types";
 import { makeFeature } from "../test/fakes";
-import { currentStep, FeatureHeader, latestRuns } from "./FeatureHeader";
+import { currentStep, FeatureHeader } from "./FeatureHeader";
+import { latestRuns } from "./reviews";
 
 const FOLDER = "docs/shield/backlog-20260527";
 const ref = (name: string, kind: DocRef["kind"] = "other"): DocRef =>

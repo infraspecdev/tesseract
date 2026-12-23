@@ -242,3 +242,25 @@ it("heads a feature's document with the feature, and plan.md with the plan's tab
   expect(screen.getByRole("link", { name: "Stories" }).getAttribute("href"))
     .toBe("/feature/backlog-20260527/plan");
 });
+
+it("shows the feature's review runs beside a review document, and not beside others", async () => {
+  const path = "docs/shield/backlog-20260527/reviews/plan/2026-05-29/summary.md";
+  const summary = { path, title: "summary", kind: "review" as const, format: "md" as const };
+  const run = {
+    id: "2026-05-29", date: "2026-05-29", run: 1, verdict: null, summary, enhanced: null,
+    reports: [], other: [],
+  };
+  const index = makeIndex({ features: [makeFeature({ reviews: { prd: [], code: [], plan: [run] } })] });
+  serve("# Review", "md", path);
+  render(
+    <MemoryRouter initialEntries={[`/doc/${path}`]}>
+      <Link to="/doc/docs/shield/backlog-20260527/trd.md">TRD</Link>
+      <LiveProvider><DocumentPage index={index} /></LiveProvider>
+    </MemoryRouter>,
+  );
+  await title("Review");
+  screen.getByRole("navigation", { name: "Reviews" });
+  expect(screen.getByRole("article").closest(".review-document")).not.toBeNull();
+  await userEvent.click(screen.getByRole("link", { name: "TRD" }));
+  expect(screen.queryByRole("navigation", { name: "Reviews" })).toBeNull();
+});

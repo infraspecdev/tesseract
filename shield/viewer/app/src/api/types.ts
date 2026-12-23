@@ -73,3 +73,19 @@ export interface Index {
   designDocs: DocRef[];
   other: DocRef[];
 }
+
+export interface SearchResult {
+  path: string;
+  title: string;
+  /** The feature's id, or null for design docs and other files. */
+  feature: string | null;
+  /** Counted from 1. */
+  line: number;
+  text: string;
+}
+
+/** The answer of /api/search. Built in server/search.py. */
+export interface SearchAnswer {
+  results: SearchResult[];
+  truncated: boolean;
+}

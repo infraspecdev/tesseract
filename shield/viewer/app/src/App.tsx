@@ -2,24 +2,16 @@ import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { useApi } from "./api/client";
 import { LiveProvider } from "./api/live";
 import type { Index } from "./api/types";
+import { DesignDocsPage } from "./pages/DesignDocsPage";
 import { DocumentPage } from "./pages/DocumentPage";
 import { FeaturePage } from "./pages/FeaturePage";
 import { HomePage } from "./pages/HomePage";
 import { NotFound } from "./shell/NotFound";
 import { PlanPage } from "./pages/PlanPage";
+import { SearchPage } from "./pages/SearchPage";
 import { LoadFailed, Loading } from "./shell/LoadFailed";
 import { NotLiveBanner } from "./shell/NotLiveBanner";
 import { Sidebar } from "./shell/Sidebar";
-
-/** Stands in for a page that is not built yet. */
-function TitleOnly({ title }: { title: string }) {
-  return (
-    <>
-      <title>{`${title} - Shield`}</title>
-      <h1>{title}</h1>
-    </>
-  );
-}
 
 function Pages({ index }: { index: Index }) {
   return (
@@ -28,8 +20,8 @@ function Pages({ index }: { index: Index }) {
       <Route path="/feature/:id" element={<FeaturePage index={index} />} />
       <Route path="/feature/:id/plan" element={<PlanPage index={index} />} />
       <Route path="/doc/*" element={<DocumentPage index={index} />} />
-      <Route path="/design-docs" element={<TitleOnly title="Design docs" />} />
-      <Route path="/search" element={<TitleOnly title="Search" />} />
+      <Route path="/design-docs" element={<DesignDocsPage index={index} />} />
+      <Route path="/search" element={<SearchPage index={index} />} />
       <Route path="*" element={<NotFound />} />
     </Routes>
   );

@@ -277,3 +277,163 @@ article th {
     padding-block: 11px;
   }
 }
+
+/* A review document, with the feature's runs beside it */
+
+.review-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 40px 56px;
+}
+
+.review-document {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: var(--text-width);
+}
+
+.review-runs {
+  flex: 0 0 240px;
+  /* First for the keyboard and on a narrow screen, on the right on a wide one. */
+  order: 1;
+  overflow-wrap: anywhere;
+}
+
+.run-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.review-runs h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.review-runs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-runs .run {
+  display: block;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* A run with nothing to open is not a link. */
+.review-runs span.run {
+  color: var(--muted);
+}
+
+.run-name,
+.run-verdict {
+  display: block;
+}
+
+.run-name {
+  font-weight: 700;
+}
+
+.run-verdict {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.review-runs .run[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.review-runs .run-files {
+  padding: 4px 0 8px;
+}
+
+.run-files a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: var(--radius);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.run-files a[aria-current] {
+  font-weight: 700;
+}
+
+.review-runs a:hover {
+  text-decoration: underline;
+}
+
+/* The runs take the room of the contents, which go behind their button. */
+.review-layout .document {
+  flex-direction: column;
+  gap: 24px;
+}
+
+.review-layout .contents {
+  position: static;
+  flex: none;
+  max-height: none;
+}
+
+.review-layout .contents .menu-button {
+  display: block;
+}
+
+.review-layout .contents ul:not(.open) {
+  display: none;
+}
+
+.review-layout .document article {
+  flex: none;
+  width: 100%;
+}
+
+@media (min-width: 1100px) {
+  .review-runs > .menu-button {
+    display: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .review-layout {
+    flex-direction: column;
+    align-items: stretch;
+    /* A wrapping column is as wide as its widest content, wider than the screen. */
+    flex-wrap: nowrap;
+    gap: 24px;
+  }
+
+  .review-document {
+    flex: none;
+  }
+
+  .review-runs {
+    flex: none;
+    order: 0;
+  }
+
+  .review-runs > .menu-button {
+    display: block;
+  }
+
+  .run-groups:not(.open) {
+    display: none;
+  }
+
+  .run-groups.open {
+    margin-top: 8px;
+  }
+
+  .run-files a {
+    min-height: 44px;
+  }
+}

@@ -10,6 +10,7 @@ import { currentStep, FeatureHeader } from "../shell/FeatureHeader";
 import { LoadFailed, Loading } from "../shell/LoadFailed";
 import { NotFound } from "../shell/NotFound";
 import { PlanTabs } from "../shell/PlanTabs";
+import { ReviewRuns } from "../shell/ReviewRuns";
 import { useArrive } from "../shell/useArrive";
 
 const fileName = (path: string) => path.split("/").at(-1);
@@ -123,11 +124,18 @@ export function DocumentPage({ index }: { index?: Index }) {
   const feature = index && featureOf(index, path);
   const isPlanDocument = feature?.documents.some(
     (doc) => doc.path === path && doc.kind === "plan" && doc.format === "md");
+  const isReview = feature !== undefined && currentStep(feature, path) === "reviews";
   return (
     <>
       {feature && <FeatureHeader feature={feature} current={currentStep(feature, path)} />}
       {feature && isPlanDocument && <PlanTabs feature={feature} />}
-      <Document path={path} />
+      <div className={isReview ? "review-layout" : undefined}>
+        {isReview && <ReviewRuns feature={feature} path={path} />}
+        {/* One box, also while the document is loading or cannot be shown. */}
+        <div className={isReview ? "review-document" : undefined}>
+          <Document path={path} />
+        </div>
+      </div>
     </>
   );
 }

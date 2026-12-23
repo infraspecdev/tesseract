@@ -375,3 +375,36 @@ main {
     min-height: 44px;
   }
 }
+
+/* Design docs and search */
+
+.listing {
+  max-width: 960px;
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.results a {
+  margin-right: 16px;
+  font-weight: 600;
+}
+
+.results p {
+  margin: 2px 0 0;
+}
+
+mark {
+  background: var(--tint);
+  color: inherit;
+  font-weight: 700;
+}

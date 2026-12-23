@@ -22,6 +22,7 @@ it.each([
   fakeFetch((url) => url.startsWith("/api/document")
     ? { path: "docs/shield/100% #1.md", title: "100% #1", kind: "other", format: "md", text: "Text" }
     : url.startsWith("/api/plan") ? { plan: null, error: null }
+    : url.startsWith("/api/search") ? { results: [], truncated: false }
     : makeIndex({ features: [makeFeature({ id: "a #1", title: "A #1" })] }));
   vi.stubGlobal("scrollTo", vi.fn());
   open(address);
