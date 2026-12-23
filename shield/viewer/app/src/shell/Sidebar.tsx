@@ -66,7 +66,7 @@ function useSearchShortcut(
 ) {
   const box = useRef<HTMLInputElement>(null);
   // Set from the shortcut until the focus leaves the box.
-  const trip = useRef<{ from: Element | null; openedMenu: boolean }>(undefined);
+  const trip = useRef<{ from: Element | null; openedMenu: boolean; leftAt?: number }>(undefined);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -80,10 +80,13 @@ function useSearchShortcut(
         // The button shows only on a narrow screen.
         const openedMenu = getComputedStyle(button).display !== "none"
           && button.getAttribute("aria-expanded") === "false";
+        const from = document.activeElement;
+        const { scrollY } = window;
         // At once: a hidden box cannot take the focus.
         if (openedMenu) flushSync(() => setMenuOpen(true));
-        trip.current = { from: document.activeElement, openedMenu };
         input.focus();
+        // On a narrow screen the box is at the top of the page, so this can scroll there.
+        trip.current = { from, openedMenu, leftAt: window.scrollY === scrollY ? undefined : scrollY };
       }
       input.select();
     };
@@ -95,13 +98,15 @@ function useSearchShortcut(
     ref: box,
     onKeyDown: (event: KeyPress<HTMLInputElement>) => {
       if (event.key !== "Escape" || !trip.current) return;
-      const { from, openedMenu } = trip.current;
+      const { from, openedMenu, leftAt } = trip.current;
       // Else the box would empty itself, and the menu would take the focus.
       event.preventDefault();
       event.stopPropagation();
       event.currentTarget.blur();
-      if (openedMenu) setMenuOpen(false);
-      (from as HTMLElement | null)?.focus();
+      // At once: the open menu pushes the page down.
+      if (openedMenu) flushSync(() => setMenuOpen(false));
+      (from as HTMLElement | null)?.focus({ preventScroll: true });
+      if (leftAt !== undefined) window.scrollTo(0, leftAt);
     },
     onBlur: (event: FocusEvent) => {
       // It stays the active element when only the window loses the focus.

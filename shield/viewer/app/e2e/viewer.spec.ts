@@ -420,6 +420,22 @@ for (const width of [1360, 390]) {
       await expect(link).toBeFocused();
       await expect(box).toBeVisible({ visible: width > 799 });
     }
+    // Far down the page, Escape also goes back to the same place in the text, whether
+    // the focus was on nothing or on a link that is out of view.
+    const lastLink = page.locator("article a").last();
+    for (const hasFocus of [false, true]) {
+      await lastLink.evaluate((one: HTMLElement, focused) => {
+        one.focus({ preventScroll: true });
+        if (!focused) one.blur();
+        window.scrollTo(0, 3000);
+      }, hasFocus);
+      const seen = await topBlock(page);
+      await page.keyboard.press("Control+k");
+      await expect(box).toBeInViewport();
+      await page.keyboard.press("Escape");
+      await expect.poll(() => scrollY(page)).toBe(3000);
+      expect(await topBlock(page)).toBe(seen);
+    }
     await page.keyboard.press("Control+k");
     await page.keyboard.type("atomic");
     await page.keyboard.press("Enter");
