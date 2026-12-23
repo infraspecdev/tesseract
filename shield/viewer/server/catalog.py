@@ -53,6 +53,12 @@ def _markdown_files(project: Project, folder: Path) -> Iterator[Path]:
                 yield path
 
 
+def _design_docs(project: Project) -> Iterator[Path]:
+    # Checked before walking: a docs/lld link could lead anywhere on the disk.
+    if project.contains(project.lld_dir):
+        yield from _markdown_files(project, project.lld_dir)
+
+
 def _read_text(project: Project, path: Path) -> str:
     """Empty if unreadable, so one bad file never takes down the index."""
     if not project.contains(path):
@@ -212,7 +218,7 @@ def build(project: Project) -> dict:
     return {
         "docsDir": project.docs_dir.relative_to(project.root).as_posix(),
         "features": features,
-        "designDocs": [_ref(project, p, "lld") for p in _markdown_files(project, project.lld_dir)],
+        "designDocs": [_ref(project, p, "lld") for p in _design_docs(project)],
         "other": other,
     }
 

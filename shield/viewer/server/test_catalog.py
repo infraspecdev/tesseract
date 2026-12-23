@@ -386,3 +386,27 @@ def test_links_staying_inside_the_docs_folders_still_work(project):
     assert _paths(feature["documents"]) == ["docs/shield/f/trd.md", "docs/shield/f/plan.json"]
     assert feature["stories"]["finished"] == 1
     assert feature["reviews"]["prd"][0]["verdict"] == "Ready"
+
+
+@pytest.mark.parametrize("target", ["../../elsewhere", "../.."])
+def test_lld_link_leaving_the_root_lists_nothing(tmp_path, target):
+    base = tmp_path.resolve()
+    project = Project(root=base / "repo", docs_dir=base / "repo/docs/shield")
+    _write(project, "docs/shield/f/prd.md")
+    _write(project, "README.md")
+    (base / "elsewhere").mkdir()
+    (base / "elsewhere/secret.md").write_text("SECRET", encoding="utf-8")
+    project.lld_dir.symlink_to(target, target_is_directory=True)
+
+    index = catalog.build(project)
+
+    assert index["designDocs"] == []
+    assert set(catalog.document_paths(index)) == {"docs/shield/f/prd.md"}
+
+
+def test_lld_link_staying_inside_the_root_is_listed(project):
+    _write(project, "design/store.md")
+    (project.root / "docs").mkdir()
+    project.lld_dir.symlink_to("../design", target_is_directory=True)
+
+    assert _paths(catalog.build(project)["designDocs"]) == ["docs/lld/store.md"]

@@ -22,11 +22,22 @@ class Project:
 
     def contains(self, path: Path) -> bool:
         """True if path, with links followed, is inside a docs folder. Check this
-        before reading or serving a file, so a link cannot expose anything else."""
+        before reading or serving a file, so a link cannot expose anything else.
+
+        A docs folder that is a link to somewhere outside the project root does
+        not count, so it is as if it were not there."""
         # realpath, not Path.resolve(): the latter raises on a link loop before 3.13.
         real = Path(os.path.realpath(path))
-        return any(real.is_relative_to(os.path.realpath(folder))
-                   for folder in (self.docs_dir, self.lld_dir))
+        root = os.path.realpath(self.root)
+        folders = (Path(os.path.realpath(f)) for f in (self.docs_dir, self.lld_dir))
+        return any(real.is_relative_to(f) for f in folders if f.is_relative_to(root))
+
+    def file(self, path: Path) -> Path | None:
+        """The real file to read for path, or None if it may not be read. Read the
+        returned path, so a link changed after this check is not followed."""
+        real = Path(os.path.realpath(path))
+        # os.path.isfile, not Path.is_file(): it is False for a name that is too long.
+        return real if self.contains(real) and os.path.isfile(real) else None
 
 
 def _nearest(start: Path, name: str) -> Path | None:

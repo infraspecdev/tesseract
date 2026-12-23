@@ -81,3 +81,42 @@ def test_contains_follows_links_before_deciding(tmp):
     assert not project.contains(project.docs_dir / "out.md")
     assert not project.contains(project.docs_dir / "../../secret.md")
     project.contains(project.docs_dir / "loop.md")  # does not raise
+
+
+@pytest.mark.parametrize("target", ["../../elsewhere", "../.."])
+def test_lld_link_leaving_the_root_is_treated_as_missing(tmp, target):
+    project = Project(root=tmp / "repo", docs_dir=tmp / "repo/docs/shield")
+    project.docs_dir.mkdir(parents=True)
+    (tmp / "elsewhere").mkdir()
+    (tmp / "elsewhere/secret.md").write_text("SECRET", encoding="utf-8")
+    project.lld_dir.symlink_to(target, target_is_directory=True)
+
+    assert not project.contains(project.lld_dir)
+    assert not project.contains(project.lld_dir / "secret.md")
+    assert not project.contains(tmp / "elsewhere/secret.md")
+    assert project.contains(project.docs_dir / "a.md")
+
+
+def test_lld_link_staying_inside_the_root_still_works(tmp):
+    project = Project(root=tmp, docs_dir=tmp / "docs/shield")
+    project.docs_dir.mkdir(parents=True)
+    (tmp / "design").mkdir()
+    project.lld_dir.symlink_to("../design", target_is_directory=True)
+
+    assert project.contains(project.lld_dir / "a.md")
+    assert project.contains(tmp / "design/a.md")
+
+
+def test_file_returns_the_real_file_only_from_a_docs_folder(tmp):
+    project = Project(root=tmp, docs_dir=tmp / "docs/shield")
+    project.docs_dir.mkdir(parents=True)
+    (project.docs_dir / "a.md").write_text("a", encoding="utf-8")
+    (project.docs_dir / "link.md").symlink_to("a.md")
+    (tmp / "secret.md").write_text("secret", encoding="utf-8")
+    (project.docs_dir / "out.md").symlink_to(tmp / "secret.md")
+
+    assert project.file(project.docs_dir / "link.md") == project.docs_dir / "a.md"
+    assert project.file(project.docs_dir / "out.md") is None
+    assert project.file(project.docs_dir / "missing.md") is None
+    assert project.file(project.docs_dir) is None
+    assert project.file(project.docs_dir / ("x" * 5000)) is None
