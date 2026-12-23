@@ -3,7 +3,8 @@
 silently ship today.
 
 Shield embeds Mermaid diagrams in generated docs (LLDs, TRDs, PRDs) and the
-viewer (`/shield serve`) draws them in the browser with mermaid.js — so an invalid diagram fails *only* in the browser at view time.
+viewer (`/shield serve`) draws them in the browser with mermaid.js — so an
+invalid diagram fails *only* in the browser at view time.
 Nothing in the author → write → eval → render path ever parses the diagram.
 This check closes that gap offline and without Node.
 
