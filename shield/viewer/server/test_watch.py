@@ -260,3 +260,18 @@ def test_event_stream_passes_the_same_checks(server, watcher, method, host, stat
     assert response.split()[1] == status
     assert b"Content-Security-Policy" in response
     assert not watcher._subscribers
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can read anything")
+def test_folder_whose_files_cannot_be_looked_at_does_not_stop_the_watcher(project, watcher):
+    """0o400 lists the names in a folder but not what they are."""
+    q = watcher.subscribe()
+    locked = _write(project.root, "docs/shield/locked/a.md").parent
+    _changes(q, ["docs/shield/locked/a.md"])
+    locked.chmod(0o400)
+    try:
+        assert _changes(q, ["docs/shield/locked/a.md"]) == {"docs/shield/locked/a.md"}
+        _write(project.root, "docs/shield/f/new.md")
+        _changes(q, ["docs/shield/f/new.md"])
+    finally:
+        locked.chmod(0o755)

@@ -50,10 +50,12 @@ def _markdown_files(is_inside: Callable[[Path], bool], folder: Path,
         dirs[:] = sorted(d for d in dirs if d != "outputs" and not d.startswith(".")
                          and Path(parent, d) not in skipped)
         for name in sorted(files):
-            path = Path(parent, name)
-            if name.endswith(".md") and not name.startswith(".") and path.is_file() \
-                    and is_inside(path):
-                yield path
+            if name.endswith(".md") and not name.startswith("."):
+                path = Path(parent, name)
+                # os.path.isfile, not Path.is_file(): it is False for a file in a
+                # folder that may be listed but not entered.
+                if os.path.isfile(path) and is_inside(path):
+                    yield path
 
 
 def _design_docs(project: Project, is_inside: Callable[[Path], bool]) -> Iterator[Path]:

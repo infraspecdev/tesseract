@@ -514,3 +514,68 @@ def test_design_docs_are_not_other_files_when_they_are_what_is_served(project, d
     assert index["other"] == []
     assert [f["other"] for f in index["features"]] in ([], [[]])
     assert "docs/lld/team/store.md" in _paths(index["designDocs"])
+
+
+@pytest.fixture
+def lock():
+    """Take permissions away, and give them back afterwards."""
+    if os.geteuid() == 0:
+        pytest.skip("root can read anything")
+    locked = []
+
+    def change(path, mode=0):
+        locked.append((path, path.stat().st_mode))
+        path.chmod(mode)
+
+    yield change
+    for path, mode in reversed(locked):
+        path.chmod(mode)
+
+
+# 0o400 lists the names in a folder but not what they are.
+@pytest.mark.parametrize("mode", [0, 0o400])
+@pytest.mark.parametrize("folder", [
+    "docs/lld", "docs/shield/notes", "docs/shield/a", "docs/shield/a/notes",
+    "docs/shield/a/reviews/prd/2026-05-27", "docs/shield/a/reviews/prd/2026-05-27/detailed"])
+def test_unreadable_folder_hides_only_what_is_in_it(project, lock, folder, mode):
+    paths = {"docs/lld/store.md", "docs/shield/notes/n.md", "docs/shield/a/prd.md",
+             "docs/shield/a/notes/n.md", "docs/shield/a/reviews/prd/2026-05-27/summary.md",
+             "docs/shield/a/reviews/prd/2026-05-27/detailed/sre.md", "docs/shield/b/prd.md"}
+    for path in paths:
+        _write(project, path)
+    lock(project.root / folder, mode)
+
+    listed = set(catalog.document_paths(catalog.build(project)))
+
+    assert listed == {p for p in paths if not p.startswith(f"{folder}/")}
+
+
+def test_unreadable_files_do_not_stop_the_index(project, lock):
+    run = _review(project)
+    _write(project, "docs/shield/f/plan.json", _plan("done"))
+    _write(project, f"{run}/summary.md", "Verdict: Ready\n")
+    _write(project, f"{run}/review-comments.json", '{"verdict": "Ready"}')
+    for path in ("docs/shield/f/plan.json", f"{run}/summary.md", f"{run}/review-comments.json"):
+        lock(project.root / path)
+
+    feature = _only_feature(project)
+
+    assert feature["stories"] is None
+    assert feature["reviews"]["prd"][0]["verdict"] is None
+
+
+def test_file_deleted_after_it_was_listed_does_not_stop_the_index(project, monkeypatch):
+    _write(project, "docs/shield/f/plan.json", _plan("done"))
+    _write(project, f"{_review(project)}/summary.md", "Verdict: Ready\n")
+    real = catalog._read_text
+
+    def delete_then_read(project, path):
+        path.unlink(missing_ok=True)
+        return real(project, path)
+
+    monkeypatch.setattr(catalog, "_read_text", delete_then_read)
+
+    feature = _only_feature(project)
+
+    assert feature["stories"] is None
+    assert feature["reviews"]["prd"][0]["verdict"] is None
