@@ -40,7 +40,10 @@ function settings(darkMode: boolean) {
   };
 }
 
-const LOADS = /@import|\\|url\((?!\s*["']?#)/i;
+const LOADS = /@import|\\|image-set\(|url\((?!\s*["']?#)/i;
+// As Mermaid finds them. It draws formulas as HTML, which is not allowed here, so they
+// would vanish or show as markup.
+const FORMULA = /\$\$.*\$\$/;
 
 /** Mermaid cleans its drawings too. This does not rely on that: nothing that can
  * run or fetch is left, whatever the kind of diagram. */
@@ -85,6 +88,7 @@ function cleanDrawing(markup: string): SVGSVGElement {
 let drawings = 0;
 
 async function draw(source: string, darkMode: boolean): Promise<SVGSVGElement> {
+  if (FORMULA.test(source)) throw new Error("Formulas ($$…$$) in diagrams are not supported.");
   const { default: mermaid } = await import("mermaid");
   const config = settings(darkMode);
   // Text is measured to size the boxes, so its font has to be there first.

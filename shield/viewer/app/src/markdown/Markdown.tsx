@@ -26,6 +26,8 @@ const SCHEMA: Schema = {
     "*": ["align", "alt", "checked", "colSpan", "dir", "height", "id", "lang", "open", "rowSpan",
       "scope", "start", "title", "vAlign", "value", "width"],
   },
+  // resolveImage checks the address of every image, and shows the ones it refuses.
+  protocols: { ...defaultSchema.protocols, src: null },
   // Removed with what is in them. Of any other element, the text stays.
   strip: ["script", "style", "svg", "math", "iframe", "object", "noscript", "noembed", "noframes",
     "template", "title", "textarea", "select", "xmp"],
@@ -77,16 +79,20 @@ function linkTo(node: Element, path: string, href: unknown) {
   }
 }
 
+/** A data: address can be as long as the image. */
+const shorten = (address: string) => address.length > 100 ? `${address.slice(0, 100)}…` : address;
+
 function resolveImage(node: Element, path: string, isInLink: boolean) {
   const { src, alt } = node.properties;
-  const { type, to } = resolveLink(path, typeof src === "string" ? src : "");
+  const address = typeof src === "string" ? src : "";
+  const { type, to } = resolveLink(path, address);
   if (type === "image") {
     node.properties.src = to;
     return;
   }
   // Nothing is fetched from another site, so the reader gets a link instead.
   node.properties = {};
-  node.children = [{ type: "text", value: String(alt || to) }];
+  node.children = [{ type: "text", value: String(alt || to || shorten(address)) }];
   if (isInLink) node.tagName = "span";
   else linkTo(node, path, src);
 }

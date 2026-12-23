@@ -83,16 +83,25 @@ it("shows the error and the source when a diagram does not parse, and renders th
   expect(screen.queryByText("Parse error on line 1")).toBeNull();
 });
 
+it("says that formulas are not supported, and shows the source", async () => {
+  render(page(block("sequenceDiagram\n  A->>B: $$x^2$$") + block("flowchart LR\n  A[costs $5] --> B[$6]")));
+  await screen.findByText("Formulas ($$…$$) in diagrams are not supported.");
+  screen.getByText("This diagram could not be drawn.");
+  screen.getByText(/A->>B: \$\$x\^2\$\$/);
+  await waitFor(() => expect(drawn()).toHaveLength(1));
+  expect(draw).toHaveBeenCalledTimes(1);
+});
+
 it("removes anything in a drawing that could run or load something", async () => {
   draw.mockImplementation(async (id) => ({
     svg: svg(id, `
       <style>.a { fill: url("#here") }</style><style>@import "https://evil.example";</style>
-      <style>.b { fill: url( 'https://evil.example') }</style><style>.c { fill: u\\72l(https://evil.example) }</style>
+      <style>.b { fill: url( 'https://evil.example') }</style><style>.d { fill: image-set("https://evil.example" 1x) }</style><style>.c { fill: u\\72l(https://evil.example) }</style>
       <script>alert(1)</script><image href="https://evil.example"/><use href="https://evil.example#x"/>
       <foreignObject><img src="https://evil.example" onerror="alert(1)"></foreignObject>
       <a href="javascript:alert(1)" onclick="alert(1)"><text>bad</text></a>
       <a xlink:href="https://example.com/x"><text>good</text></a>
-      <rect style="fill: url(https://evil.example)"/><path marker-end="url(#arrow)"/>`),
+      <rect style="fill: url(https://evil.example)"/><rect style="fill: -webkit-image-set('https://evil.example' 1x)"/><path marker-end="url(#arrow)"/>`),
   }));
   render(page(block("x")));
   await waitFor(() => expect(drawings()[0]).toBeTruthy());

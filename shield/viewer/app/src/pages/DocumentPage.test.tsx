@@ -142,9 +142,32 @@ it("shows an HTML document in an iframe with an empty sandbox attribute", async 
   open();
   const frame = await screen.findByTitle<HTMLIFrameElement>("TRD");
   expect(frame.getAttribute("sandbox")).toBe("");
-  expect(frame.getAttribute("srcdoc")).toBe("<h1>Hi</h1><script>alert(1)</script>");
+  expect(frame.getAttribute("srcdoc")).toContain("<h1>Hi</h1>");
   expect(frame.hasAttribute("src")).toBe(false);
   await title("TRD");
+});
+
+it("keeps the contents links of an HTML document working, and makes other links plain text", async () => {
+  serve(`<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html lang="en"><head><style>a > b { color: red }</style></head><body>
+<a id="own" href=" #far &amp; away" target="_blank">1</a><map><area href="#x"></map>
+<a href="trd.html">2</a><a href="https://example.com/#x">3</a><map><area href="/x"></map>
+<svg><a href="y"></a><a xlink:href="#z"></a></svg><p title='href="#no"'>href="#no"</p></body></html>`, "html");
+  open();
+  const text = (await screen.findByTitle("TRD")).getAttribute("srcdoc")!;
+  expect(text).toMatch(/^<!DOCTYPE html PUBLIC "-\/\/W3C\/\/DTD XHTML 1.0 Strict\/\/EN" "http:.*strict.dtd">\n?<html lang="en">/);
+  expect(text).toContain("a > b { color: red }");
+  const shown = new DOMParser().parseFromString(text, "text/html");
+  expect([...shown.querySelectorAll("a, area")].map((link) => link.getAttribute("href"))).toEqual(
+    ["about:srcdoc#far & away", "about:srcdoc#x", null, null, null, null, "about:srcdoc#z"]);
+  expect(shown.querySelector("[target]")).toBeNull();
+  expect(shown.querySelector("p")!.outerHTML).toBe("<p title=\"href=&quot;#no&quot;\">href=\"#no\"</p>");
+});
+
+it("does not add a doctype to an HTML document that has none", async () => {
+  serve("<p>Old</p>", "html");
+  open();
+  expect((await screen.findByTitle("TRD")).getAttribute("srcdoc")).toMatch(/^<html>/);
 });
 
 it("shows a JSON document as text", async () => {

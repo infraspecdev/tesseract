@@ -1,4 +1,4 @@
-import { Component, useEffect, useRef, useState, type ReactNode } from "react";
+import { Component, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigationType } from "react-router-dom";
 import { useApi } from "../api/client";
 import type { DocumentText } from "../api/types";
@@ -55,6 +55,26 @@ function goTo(target: HTMLElement, article: HTMLElement): () => void {
   return stop;
 }
 
+/** An HTML document, ready for a frame's srcdoc. There, "#x" would lead to this page's
+ * address, not the document's own. Any other link would replace the document with an
+ * error page, because the server lets nothing else into the frame: those become text. */
+function framedHtml(text: string): string {
+  const parsed = new DOMParser().parseFromString(text, "text/html");
+  for (const link of parsed.querySelectorAll("a, area")) {
+    const href = (link.getAttribute("href") ?? link.getAttribute("xlink:href") ?? "").trim();
+    for (const name of ["href", "xlink:href", "target"]) link.removeAttribute(name);
+    if (href.startsWith("#")) link.setAttribute("href", `about:srcdoc${href}`);
+  }
+  const { doctype, documentElement } = parsed;
+  return (doctype ? new XMLSerializer().serializeToString(doctype) : "") + documentElement.outerHTML;
+}
+
+function HtmlFrame({ title, text }: { title: string; text: string }) {
+  const html = useMemo(() => framedHtml(text), [text]);
+  // The empty sandbox gives it no scripts, no forms and no access to this page.
+  return <iframe title={title} sandbox="" srcDoc={html} />;
+}
+
 function DocumentBody({ document: { path, title, format, text } }: { document: DocumentText }) {
   const { hash, search, key } = useLocation();
   const isReturning = useNavigationType() === "POP";
@@ -78,8 +98,7 @@ function DocumentBody({ document: { path, title, format, text } }: { document: D
       <article ref={article} className={isMarkdown ? undefined : "full-width"}>
         {(!isMarkdown || headings) && !ownTitle && <h1>{title}</h1>}
         {isMarkdown ? <Markdown path={path} text={text} onHeadings={setHeadings} />
-          // The empty sandbox gives it no scripts, no forms and no access to this page.
-          : format === "html" ? <iframe title={title} sandbox="" srcDoc={text} />
+          : format === "html" ? <HtmlFrame title={title} text={text} />
           : <pre role="group" aria-label={title} tabIndex={0}>{text}</pre>}
       </article>
     </div>

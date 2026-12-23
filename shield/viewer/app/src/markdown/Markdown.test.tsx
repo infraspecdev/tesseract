@@ -146,6 +146,14 @@ it("shows an image of the project, and only a link for one from another site", (
   ]);
 });
 
+it("shows the address of a blocked image that has no other text", () => {
+  const long = `data:image/png;base64,${"A".repeat(500)}`;
+  const page = show(`![](ftp://example.com/a.png)\n\n![](../../../../x.png)\n\n![](${long})\n\n![Named](ftp://example.com/b.png)`);
+  expect(find(page, "img, a")).toEqual([]);
+  expect(find(page, "p").map((p) => p.textContent)).toEqual(
+    ["ftp://example.com/a.png", "../../../../x.png", `${long.slice(0, 100)}…`, "Named"]);
+});
+
 it("marks blocks with the line they start at", () => {
   const page = show("---\na: 1\n---\n# T\n\npara\nmore\n\n- one\n- two\n\n| A |\n|---|\n| 1 |\n\n```js\nx\n```\n");
   expect(find(page, "h1, p, li, tr, pre").map((e) => e.dataset.line)).toEqual(
