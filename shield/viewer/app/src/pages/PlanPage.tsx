@@ -12,8 +12,8 @@ import { Progress } from "../shell/Progress";
 import { StepMarker } from "../shell/StepMarker";
 import { useArrive } from "../shell/useArrive";
 import {
-  findOpened, groupByMilestone, milestoneTitle, remember, statusInfo,
-  type DesignRef, type Opened, type Story,
+  assignKeys, groupByMilestone, milestoneTitle, statusInfo, storiesOf,
+  type DesignRef, type Keyed, type KeyedStory,
 } from "./planModel";
 
 function DesignLink({ planPath, design: { label, href } }: { planPath: string; design: DesignRef }) {
@@ -38,7 +38,7 @@ function TextList({ title, items }: { title: string; items: string[] }) {
 }
 
 function StoryBox({ story, planPath, open, onToggle }: {
-  story: Story; planPath: string; open: boolean; onToggle: (open: boolean) => void;
+  story: KeyedStory; planPath: string; open: boolean; onToggle: (open: boolean) => void;
 }) {
   const { word, shape } = statusInfo(story.status);
   const { priority } = story;
@@ -77,24 +77,11 @@ function StoryBox({ story, planPath, open, onToggle }: {
   );
 }
 
-function Stories({ plan, planPath, opened, setOpened }: {
-  plan: unknown; planPath: string; opened: Opened[]; setOpened: (opened: Opened[]) => void;
+function Stories({ plan, stories, planPath, open, onToggle }: {
+  plan: unknown; stories: KeyedStory[]; planPath: string;
+  open: ReadonlySet<string>; onToggle: (key: string, isOpen: boolean) => void;
 }) {
-  const groups = groupByMilestone(plan);
-  const stories = groups.flatMap((group) => group.stories);
-  const found = opened.map((mark) => findOpened(mark, stories));
-  const open = new Set(found.map((story) => story?.key));
-
-  // Kept up to date while the story is there, so that one renamed or rewritten
-  // is still known at the next change.
-  const current = opened.map((mark, i) => (found[i] ? remember(found[i], stories) : mark));
-  if (JSON.stringify(current) !== JSON.stringify(opened)) setOpened(current);
-
-  const toggle = (story: Story, isOpen: boolean) => {
-    if (open.has(story.key) === isOpen) return;
-    setOpened(isOpen ? [...opened, remember(story, stories)]
-      : opened.filter((_, i) => found[i]?.key !== story.key));
-  };
+  const groups = groupByMilestone(plan, stories);
   return (
     <>
       {stories.length === 0 && <p>This plan lists no stories.</p>}
@@ -108,7 +95,7 @@ function Stories({ plan, planPath, opened, setOpened }: {
           {group.outcome && <p className="muted">{group.outcome}</p>}
           {group.stories.map((story) => (
             <StoryBox key={story.key} story={story} planPath={planPath}
-              open={open.has(story.key)} onToggle={(isOpen) => toggle(story, isOpen)} />
+              open={open.has(story.key)} onToggle={(isOpen) => onToggle(story.key, isOpen)} />
           ))}
         </section>
       ))}
@@ -120,8 +107,15 @@ function Stories({ plan, planPath, opened, setOpened }: {
 function PlanBody({ feature }: { feature: Feature }) {
   const planPath = feature.documents.find((doc) => doc.kind === "plan_json")?.path;
   const { data, error } = useApi<PlanAnswer>(planAddress(feature));
-  // Held here, so that a story stays open when it moves, or the file breaks for a moment.
-  const [opened, setOpened] = useState<Opened[]>([]);
+  const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
+  // The stories of the last plan that could be read, kept while the file is
+  // broken or gone, so that they come back as they were.
+  const [last, setLast] = useState<Keyed & { plan: unknown }>({ plan: null, stories: [], used: 0 });
+  // Set while rendering, which React allows for a component's own state.
+  if (data && data.plan !== null && data.plan !== last.plan) {
+    setLast({ plan: data.plan, ...assignKeys(last, storiesOf(data.plan)) });
+  }
+
   if (!planPath) return <p>This feature has no plan.json, so there are no stories to list.</p>;
   if (error?.status === 404) return <NoFeature id={feature.id} />;
   if (!data) return error ? <LoadFailedText error={error} /> : <LoadingText />;
@@ -133,7 +127,16 @@ function PlanBody({ feature }: { feature: Feature }) {
       </>
     );
   }
-  return <Stories plan={data.plan} planPath={planPath} opened={opened} setOpened={setOpened} />;
+  const toggle = (key: string, isOpen: boolean) => setOpen((previous) => {
+    if (previous.has(key) === isOpen) return previous;
+    const next = new Set(previous);
+    if (isOpen) next.add(key);
+    else next.delete(key);
+    return next;
+  });
+  return (
+    <Stories plan={last.plan} stories={last.stories} planPath={planPath} open={open} onToggle={toggle} />
+  );
 }
 
 function Plan({ feature }: { feature: Feature }) {

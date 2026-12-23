@@ -129,6 +129,7 @@ it("reports not live after an error and live again after reconnecting", async ()
   expect(screen.queryByText(/Not live/)).toBeNull();
 
   FakeEventSource.open.forEach((source) => source.connect());
+  await settled();
   expect(result.current.live).toBe(true);
 
   FakeEventSource.open.forEach((source) => source.fail());
@@ -140,6 +141,7 @@ it("reports not live after an error and live again after reconnecting", async ()
   expect(FakeEventSource.open).toHaveLength(2);
   expect(result.current.live).toBe(false);
   FakeEventSource.open.forEach((source) => source.connect());
+  await settled();
   expect(result.current.live).toBe(true);
   expect(screen.queryByText(/Not live/)).toBeNull();
   // On loading, on the first opening and on the second.

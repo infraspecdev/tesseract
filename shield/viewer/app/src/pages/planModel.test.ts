@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { findOpened, groupByMilestone, remember, statusInfo } from "./planModel";
+import { assignKeys, groupByMilestone, statusInfo, storiesOf, type Keyed } from "./planModel";
 
 const story = (id: string, status: unknown, milestone_id: unknown = "M1") =>
   ({ id, name: `Story ${id}`, status, milestone_id });
@@ -61,14 +61,6 @@ it.each([
   expect(stories(plan([{ pm_url: given }]))[0].pmUrl).toBe(expected);
 });
 
-it("gives each story its own key, which stays when others are added or reordered", () => {
-  const list = [story("a", "ready"), story("a", "ready"), { name: "x" }, { name: "x" }, story("b", "ready")];
-  const keys = stories(plan(list)).map((one) => one.key);
-  expect(new Set(keys).size).toBe(5);
-  const keyOfB = (value: unknown) => stories(value).find((one) => one.id === "b")!.key;
-  expect(keyOfB(plan([story("new", "ready"), ...[...list].reverse()]))).toBe(keyOfB(plan(list)));
-});
-
 it.each([
   ["ready", "Ready"], ["in-progress", "In progress"], ["in-review", "In review"], ["done", "Finished"],
   ["completed", "Finished"], ["blocked", "Blocked"], ["Parked", "Parked"], ["constructor", "constructor"],
@@ -83,27 +75,36 @@ it("gives each known status its own shape", () => {
   expect(new Set(shapes).size).toBe(6);
 });
 
-const listed = (...list: object[]) => stories({ epics: [{ stories: list }] });
-const names = (list: object[], after: object[]) => {
-  const before = listed(...list);
-  const found = findOpened(remember(before[0], before), listed(...after));
-  return found && `${found.name}: ${found.description}`;
+const listed = (...list: object[]) => storiesOf({ epics: [{ stories: list }] });
+/** The keys after each of these plans, one after the other. */
+const keysThrough = (...plans: object[][]) => {
+  let keyed: Keyed = { stories: [], used: 0 };
+  return plans.map((plan) => {
+    keyed = assignKeys(keyed, listed(...plan));
+    return keyed.stories.map((one) => one.key);
+  });
 };
 const a = { id: "S1", name: "A", description: "a" };
+const b = { ...a, description: "b" };
 
 it.each([
-  ["found by id and name", [a], [{ id: "S2", name: "A" }, a], "A: a"],
-  ["renamed, being the only one with its id", [a], [{ ...a, name: "B" }], "B: a"],
-  ["told from a twin by its content", [a, { ...a, description: "b" }], [{ ...a, description: "b" }, a], "A: a"],
-  ["gone, though a twin by name stays", [a, { ...a, description: "b" }], [{ ...a, description: "b" }], undefined],
-  ["gone, though a twin by id stays", [a, { ...a, name: "B" }], [{ ...a, name: "B" }], undefined],
-  ["without an id and renamed", [{ name: "A" }], [{ name: "B" }], undefined],
-])("finds the opened story again: %s", (_, before, after, expected) => {
-  expect(names(before, after)).toBe(expected);
+  ["found by id and name", [a], [{ id: "S2", name: "A" }, a], [null, 0]],
+  ["renamed", [a], [{ ...a, name: "B" }], [0]],
+  ["told from a namesake by its content", [a, b], [b, a], [1, 0]],
+  ["rewritten, beside an unchanged namesake", [a, b], [a, { ...a, description: "c" }], [0, 1]],
+  ["all rewritten", [a, b], [{ ...a, description: "c" }, { ...a, description: "d" }], [0, 1]],
+  ["gone, while a namesake stays", [a, b], [b], [1]],
+  ["gone, while a story with its id stays", [a, { ...a, name: "B" }], [{ ...a, name: "B" }], [1]],
+  ["without an id and renamed", [{ name: "A" }], [{ name: "B" }], [null]],
+  ["the same in everything as another", [a, a], [{ id: "S0" }, a, a], [null, 0, 1]],
+])("hands on the key of a story %s", (_, before, after, from) => {
+  const [first, then] = keysThrough(before, after);
+  expect(new Set(then).size).toBe(then.length);
+  // Null: a key that no story had before.
+  expect(then.map((key) => (first.includes(key) ? first.indexOf(key) : null))).toEqual(from);
 });
 
-it("tells stories that are the same in everything by their position", () => {
-  const before = listed(a, a);
-  const after = listed({ id: "S0" }, a, a);
-  expect(findOpened(remember(before[1], before), after)).toBe(after[2]);
+it("never gives a key out twice", () => {
+  const [first, , last] = keysThrough([a], [], [a]);
+  expect(last).not.toEqual(first);
 });

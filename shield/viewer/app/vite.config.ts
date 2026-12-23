@@ -23,5 +23,8 @@ export default defineConfig({
     // The content security policy refuses fonts inlined as data: URLs.
     assetsInlineLimit: 0,
   },
-  test: { environment: "jsdom", globals: true, unstubGlobals: true, include: ["src/**/*.test.{ts,tsx}"] },
+  test: {
+    environment: "jsdom", globals: true, unstubGlobals: true, include: ["src/**/*.test.{ts,tsx}"],
+    setupFiles: "src/test/setup.ts",
+  },
 });

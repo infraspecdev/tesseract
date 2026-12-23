@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { act, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { LiveProvider } from "../api/live";
@@ -42,20 +42,21 @@ const plan = {
   error: null,
 };
 
-const open = (shown: Feature = feature, address = "/feature/backlog-20260527", answer: unknown = plan) => {
+const open = async (shown: Feature = feature, address = "/feature/backlog-20260527", answer: unknown = plan) => {
   fakeFetch(() => answer);
   render(
     <MemoryRouter initialEntries={[address]}>
       <LiveProvider><FeaturePage index={makeIndex({ features: [shown] })} /></LiveProvider>
     </MemoryRouter>,
   );
+  await act(async () => {}); // the plan arrives
 };
 const section = (name: string) => within(screen.getByRole("region", { name }));
 const links = (name: string) =>
   section(name).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")]);
 
 it("lists documents, milestones, latest reviews and other files", async () => {
-  open();
+  await open();
   screen.getByRole("heading", { level: 1, name: "Overview" });
   expect(document.title).toBe("Backlog overview - Shield");
   await screen.findByRole("heading", { level: 2, name: "Milestones" });
@@ -77,36 +78,37 @@ it("lists documents, milestones, latest reviews and other files", async () => {
 });
 
 it("leaves out sections that would be empty", async () => {
-  open(makeFeature({ documents: [] }));
+  // Without a plan.json the server answers with no plan.
+  await open(makeFeature({ documents: [] }), undefined, { plan: null, error: null });
   screen.getByText("No documents yet.");
   for (const name of ["Component designs", "Milestones", "Latest reviews", "Other files"]) {
     expect(screen.queryByRole("region", { name })).toBeNull();
   }
 });
 
-it("shows a review date that is not a real date as written", () => {
-  open(makeFeature({ reviews: { prd: [], plan: [run("x", "2026-13-45", null)], code: [] } }));
+it("shows a review date that is not a real date as written", async () => {
+  await open(makeFeature({ reviews: { prd: [], plan: [run("x", "2026-13-45", null)], code: [] } }));
   expect(links("Latest reviews")[0][0]).toBe("Plan, 2026-13-45");
 });
 
 it("says why there are no milestones when plan.json is broken", async () => {
-  open(feature, undefined, { plan: null, error: "plan.json is not valid JSON" });
+  await open(feature, undefined, { plan: null, error: "plan.json is not valid JSON" });
   await screen.findByText("plan.json is not valid JSON");
 });
 
-it("goes to the component designs when the address asks for them", () => {
-  open(feature, "/feature/backlog-20260527#component-designs");
+it("goes to the component designs when the address asks for them", async () => {
+  await open(feature, "/feature/backlog-20260527#component-designs");
   expect(scrolled).toEqual([screen.getByRole("region", { name: "Component designs" })]);
 });
 
-it("shows not found for an unknown feature", () => {
-  open(feature, "/feature/a%2Fb");
+it("shows not found for an unknown feature", async () => {
+  await open(feature, "/feature/a%2Fb");
   screen.getByRole("heading", { level: 1, name: "a/b was not found" });
   screen.getByText(/no feature/);
 });
 
-it("shows the dated run as the latest when an undated folder is listed first", () => {
-  open(makeFeature({
+it("shows the dated run as the latest when an undated folder is listed first", async () => {
+  await open(makeFeature({
     reviews: { prd: [], code: [], plan: [run("9-old", null, "Old"), run("new", "2026-05-29", "New")] },
   }));
   expect(links("Latest reviews")).toEqual([["Plan, 29 May 2026", `/doc/${FOLDER}/new/summary.md`]]);

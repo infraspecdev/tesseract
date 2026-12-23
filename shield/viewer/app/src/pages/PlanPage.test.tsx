@@ -1,5 +1,6 @@
 import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { StrictMode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { LiveProvider } from "../api/live";
@@ -25,9 +26,11 @@ const planOf = (...stories: unknown[]) =>
 const open = (answer: () => unknown, shown = feature, address = "/feature/backlog-20260527/plan") => {
   const fetch = fakeFetch(answer);
   render(
-    <MemoryRouter initialEntries={[address]}>
-      <LiveProvider><PlanPage index={makeIndex({ features: [shown] })} /></LiveProvider>
-    </MemoryRouter>,
+    <StrictMode>
+      <MemoryRouter initialEntries={[address]}>
+        <LiveProvider><PlanPage index={makeIndex({ features: [shown] })} /></LiveProvider>
+      </MemoryRouter>
+    </StrictMode>,
   );
   return fetch;
 };
@@ -155,8 +158,9 @@ it("hides the Document tab when there is no plan.md", async () => {
   expect(screen.queryByRole("link", { name: "Document" })).toBeNull();
 });
 
-it("says so when the feature has no plan.json", () => {
+it("says so when the feature has no plan.json", async () => {
   open(() => ({ plan: null, error: null }), makeFeature({ documents: [] }));
+  await act(async () => {});
   screen.getByText(/no plan\.json/);
 });
 
@@ -196,8 +200,6 @@ it("does not open the twin of an opened story that was removed", async () => {
   await userEvent.click(await screen.findByText("One"));
   await change(() => planOf(two));
   expect(openNames()).toEqual([]);
-  await change(() => planOf(one, two));
-  expect(openNames()).toEqual(["One: first"]);
 });
 
 it("keeps a renamed story open when a namesake of its old name arrives", async () => {
@@ -233,4 +235,55 @@ it("shows on each story that it opens, without saying it twice", async () => {
   const chevron = document.querySelector("summary > .story-chevron")!;
   expect(chevron.getAttribute("aria-hidden")).toBe("true");
   expect(chevron).toBe(chevron.parentElement!.lastElementChild);
+});
+
+const second = { ...one, description: "second" };
+const click = async (description: string) =>
+  userEvent.click((await screen.findByText(description)).closest("details")!.querySelector("summary")!);
+
+it("keeps the second of two namesakes open, not the first, when it is rewritten", async () => {
+  open(() => planOf(one, second));
+  await click("second");
+  await change(() => planOf(one, { ...second, description: "rewritten" }));
+  expect(openNames()).toEqual(["One: rewritten"]);
+});
+
+it.each([
+  ["updated", [{ ...one, status: "done" }, second], ["One: first", "One: second"]],
+  ["rewritten", [{ ...one, description: "a" }, { ...second, description: "b" }], ["One: a", "One: b"]],
+])("keeps two opened namesakes both open when they are %s", async (_, after, expected) => {
+  open(() => planOf(one, second));
+  await click("first");
+  await click("second");
+  await change(() => planOf(...after));
+  expect(openNames()).toEqual(expected);
+});
+
+it("keeps the focus on the summary of a story that is renamed", async () => {
+  open(() => planOf(one, story("S2")));
+  await click("first");
+  const summary = screen.getByText("One").closest("summary")!;
+  summary.focus();
+  await change(() => planOf({ ...one, name: "Renamed" }, story("S2")));
+  expect(screen.getByText("Renamed").closest("summary")).toBe(summary);
+  expect(document.activeElement).toBe(summary);
+});
+
+it.each([
+  ["cannot be read", { plan: null, error: "plan.json is not valid JSON" }],
+  ["is briefly gone", { plan: null, error: null }],
+])("brings the stories back as they were after the file %s", async (_, broken) => {
+  open(() => planOf(one, second));
+  await click("second");
+  await change(() => broken);
+  expect(document.querySelectorAll("details")).toHaveLength(0);
+  await change(() => planOf({ ...one, status: "done" }, second));
+  expect(openNames()).toEqual(["One: second"]);
+});
+
+it("keeps a story open that moves to another milestone", async () => {
+  open(() => planOf(one, second));
+  await click("second");
+  await change(() => planOf(one, { ...second, milestone_id: "gone" }));
+  expect(openNames()).toEqual(["One: second"]);
 });

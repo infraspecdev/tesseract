@@ -10,9 +10,6 @@ export interface DesignRef {
 }
 
 export interface Story {
-  /** Unique in the plan, for React. To find a story again after the plan has
-   * changed, use `remember` and `findOpened`. */
-  key: string;
   id: string | undefined;
   name: string;
   /** Exactly as written: the server compares it that way. */
@@ -25,16 +22,18 @@ export interface Story {
   designRefs: DesignRef[];
   /** An http or https address. */
   pmUrl: string | undefined;
+  /** The id of the milestone it names, which the plan need not have. */
+  milestone: string | undefined;
 }
 
-export interface Group {
+export interface Group<S extends Story = Story> {
   /** Null for stories that belong to no milestone of the plan. */
   id: string | null;
   name: string;
   outcome?: string;
   finished: number;
   total: number;
-  stories: Story[];
+  stories: S[];
 }
 
 // A Map, because a status can be any string, "constructor" included.
@@ -82,9 +81,8 @@ function designRef(ref: Fields): DesignRef | [] {
   return label ? { label, href } : [];
 }
 
-function toStory(story: Fields, key: string): Story {
+function toStory(story: Fields): Story {
   return {
-    key,
     id: text(story.id),
     name: text(story.name) ?? "Untitled story",
     status: typeof story.status === "number" ? String(story.status)
@@ -96,67 +94,70 @@ function toStory(story: Fields, key: string): Story {
     assignee: text(story.assignee),
     designRefs: objects(story.design_refs).flatMap(designRef),
     pmUrl: webAddress(story.pm_url),
+    milestone: text(story.milestone_id),
   };
 }
 
-/** The same stories the server counts: every object in every epic's list. */
-function allStories(plan: Fields): { story: Story; milestone: string | undefined }[] {
-  const raw = objects(plan.epics).flatMap((epic) => objects(epic.stories));
-  const seen = new Map<string, number>();
-  return raw.map((story) => {
-    const kind = JSON.stringify([text(story.id) ?? null, text(story.name) ?? null]);
-    seen.set(kind, (seen.get(kind) ?? 0) + 1);
-    return { story: toStory(story, `${kind}${seen.get(kind)}`), milestone: text(story.milestone_id) };
-  });
-}
+/** The same stories the server counts, in the plan's order: every object in
+ * every epic's list. */
+export const storiesOf = (plan: unknown): Story[] =>
+  isObject(plan) ? objects(plan.epics).flatMap((epic) => objects(epic.stories)).map(toStory) : [];
 
-/** What is kept about an opened story, to find it again when the plan changes. */
-export interface Opened {
-  id: string | undefined;
-  name: string;
-  content: string;
-  /** How many stories had this id and name, and which of those with this content it was. */
-  namesakes: number;
-  nth: number;
-  /** No other story had this id. */
-  onlyId: boolean;
+export type KeyedStory = Story & {
+  /** Stays with the story while the plan changes around it. */
+  key: string;
+};
+
+export interface Keyed {
+  stories: KeyedStory[];
+  /** How many keys have been given out, so that none is ever given twice. */
+  used: number;
 }
 
 // Not the status: that changes while the work goes on.
-const contentOf = ({ description, tasks, criteria }: Story) =>
-  JSON.stringify([description, tasks, criteria]);
+const contentOf = ({ description, tasks, criteria }: Story) => [description, tasks, criteria];
 
-const namesakesOf = ({ id, name }: Pick<Story, "id" | "name">, stories: Story[]) =>
-  stories.filter((story) => story.id === id && story.name === name);
+/** What has to be equal for two versions of a story to be taken as one, the
+ * surest first. Undefined: this story cannot be told that way. */
+const MATCHES: ((story: Story) => string | undefined)[] = [
+  (story) => JSON.stringify([story.id ?? null, story.name, contentOf(story)]),
+  (story) => JSON.stringify([story.id ?? null, story.name]),
+  (story) => story.id, // renamed
+];
 
-export function remember(story: Story, stories: Story[]): Opened {
-  const namesakes = namesakesOf(story, stories);
-  const content = contentOf(story);
-  return {
-    id: story.id,
-    name: story.name,
-    content,
-    namesakes: namesakes.length,
-    nth: namesakes.filter((one) => contentOf(one) === content).findIndex((one) => one.key === story.key),
-    onlyId: story.id !== undefined && stories.filter((one) => one.id === story.id).length === 1,
-  };
-}
-
-export function findOpened(opened: Opened, stories: Story[]): Story | undefined {
-  const namesakes = namesakesOf(opened, stories);
-  const same = namesakes.filter((story) => contentOf(story) === opened.content);
-  if (same.length) return same[opened.nth] ?? same[0];
-  // Rewritten: the same place among as many namesakes as before.
-  if (namesakes.length) {
-    return namesakes.length === opened.namesakes ? namesakes[opened.nth] : undefined;
+/** Gives each story of the changed plan the key of the story it was before, one
+ * to one, and a new key to the others. */
+export function assignKeys(previous: Keyed, next: Story[]): Keyed {
+  const keys = new Array<string | undefined>(next.length);
+  let left = previous.stories;
+  for (const match of MATCHES) {
+    const waiting = new Map<string, KeyedStory[]>();
+    for (const story of left) {
+      const by = match(story);
+      if (by === undefined) continue;
+      const same = waiting.get(by);
+      if (same) same.push(story);
+      else waiting.set(by, [story]);
+    }
+    const taken = new Set<string>();
+    next.forEach((story, i) => {
+      const by = match(story);
+      if (keys[i] !== undefined || by === undefined) return;
+      keys[i] = waiting.get(by)?.shift()?.key;
+      if (keys[i] !== undefined) taken.add(keys[i]);
+    });
+    left = left.filter((story) => !taken.has(story.key));
   }
-  // Renamed: only if the id was, and still is, one story's own.
-  const withId = stories.filter((story) => story.id === opened.id);
-  return opened.onlyId && withId.length === 1 ? withId[0] : undefined;
+  let used = previous.used;
+  const stories = next.map((story, i) => ({ ...story, key: keys[i] ?? String(used++) }));
+  return { stories, used };
 }
 
-/** The plan's milestones in its order, then the stories that belong to none. */
-export function groupByMilestone(plan: unknown): Group[] {
+/** The plan's milestones in its order, then the stories that belong to none.
+ * `stories` are the plan's own, for callers that have added to them. */
+export function groupByMilestone(plan: unknown): Group[];
+export function groupByMilestone<S extends Story>(plan: unknown, stories: S[]): Group<S>[];
+export function groupByMilestone(plan: unknown, stories = storiesOf(plan)): Group[] {
   if (!isObject(plan)) return [];
   const groups = new Map<string, Group>();
   for (const milestone of objects(plan.milestones)) {
@@ -168,8 +169,8 @@ export function groupByMilestone(plan: unknown): Group[] {
     });
   }
   const rest: Group = { id: null, name: "No milestone", finished: 0, total: 0, stories: [] };
-  for (const { story, milestone } of allStories(plan)) {
-    const group = groups.get(milestone ?? "") ?? rest;
+  for (const story of stories) {
+    const group = groups.get(story.milestone ?? "") ?? rest;
     group.stories.push(story);
     group.total += 1;
     if (statusInfo(story.status).shape === "done") group.finished += 1;
