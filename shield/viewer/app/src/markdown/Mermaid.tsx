@@ -75,6 +75,8 @@ function cleanDrawing(markup: string): SVGSVGElement {
   style.textContent = ".edgeLabel rect { opacity: 1 !important }";
   svg.prepend(style);
 
+  svg.setAttribute("part", "drawing"); // for print.css
+
   // Its own size, not the page's, so that a wide one scrolls and stays readable.
   const [, , width, height] = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/);
   if (width && height) {
@@ -109,23 +111,24 @@ async function draw(source: string, darkMode: boolean): Promise<SVGSVGElement> {
 
 /** A drawing gets its own tree, so its styles and ids cannot meet the page's or
  * another diagram's. */
-function Drawing({ svg }: { svg: SVGSVGElement }) {
+function Drawing({ svg, isDark }: { svg: SVGSVGElement; isDark: boolean }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = host.current!;
     (element.shadowRoot ?? element.attachShadow({ mode: "open" })).replaceChildren(svg);
   }, [svg]);
-  return <div ref={host} className="drawing" />;
+  // print.css turns a dark drawing light.
+  return <div ref={host} className="drawing" data-dark={isDark || undefined} />;
 }
 
 export function Mermaid({ source, line }: { source: string; line?: number }) {
   const isDark = useSyncExternalStore(watchTheme, () => darkQuery().matches);
-  const [result, setResult] = useState<{ svg: SVGSVGElement } | { error: string }>();
+  const [result, setResult] = useState<{ svg: SVGSVGElement; isDark: boolean } | { error: string }>();
 
   useEffect(() => {
     let isLatest = true;
     draw(source, isDark).then(
-      (svg) => isLatest && setResult({ svg }),
+      (svg) => isLatest && setResult({ svg, isDark }),
       (error) => isLatest && setResult({ error: error instanceof Error ? error.message : String(error) }),
     );
     return () => {
@@ -145,7 +148,7 @@ export function Mermaid({ source, line }: { source: string; line?: number }) {
   return (
     <div className="scroll-box diagram" role="group" aria-label="Diagram" tabIndex={0}
       aria-busy={!result} data-line={line}>
-      {result ? <Drawing svg={result.svg} /> : <p className="muted">Drawing the diagram…</p>}
+      {result ? <Drawing svg={result.svg} isDark={result.isDark} /> : <p className="muted">Drawing the diagram…</p>}
     </div>
   );
 }

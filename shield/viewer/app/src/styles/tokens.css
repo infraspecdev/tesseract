@@ -17,7 +17,8 @@
   --text-width: 720px;
 }
 
-@media (prefers-color-scheme: dark) {
+/* Not on paper, which print.css keeps light. */
+@media screen and (prefers-color-scheme: dark) {
   :root {
     --ground: #141b26;
     --chrome: #0e141d;
