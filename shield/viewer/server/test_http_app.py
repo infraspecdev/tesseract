@@ -14,6 +14,7 @@ import pytest
 import catalog
 import http_app
 from project import Project
+from watch import Watcher
 
 CSP = ("default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self'; "
@@ -55,7 +56,7 @@ def dist(tmp_path):
 
 @pytest.fixture
 def server(project, dist):
-    server = http_app.make_server(project, 0, dist)
+    server = http_app.make_server(project, 0, dist, Watcher(project))
     thread = threading.Thread(target=server.serve_forever, args=(0.01,), daemon=True)
     thread.start()
     yield server

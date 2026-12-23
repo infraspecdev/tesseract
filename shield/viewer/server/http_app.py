@@ -10,7 +10,10 @@ from __future__ import annotations
 import json
 import math
 import os
+import queue
+import socketserver
 import sys
+import time
 import traceback
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,10 +23,13 @@ from urllib.parse import parse_qs, unquote
 import catalog
 from project import Project
 from search import search
+from watch import Watcher
 
 _HOST = "127.0.0.1"
 _VIEWER_DIR = Path(__file__).resolve().parents[1]
 _METHODS = ("GET", "HEAD")
+# How often an open event stream is written to, which also shows it has closed.
+_PING_SECONDS = 15.0
 
 _HEADERS = {
     "Content-Security-Policy": (
@@ -58,6 +64,12 @@ def _safe_relative(path: str) -> bool:
     return "\0" not in path and not {"", ".", ".."} & set(path.split("/"))
 
 
+def health(project: Project) -> dict:
+    """What /api/health says. It identifies a viewer that can be reused."""
+    return {"app": "shield-viewer", "viewer": str(_VIEWER_DIR),
+            "docsDir": str(project.docs_dir)}
+
+
 def _finite(text: str) -> float:
     number = float(text)
     if not math.isfinite(number):
@@ -82,10 +94,17 @@ def _load_plan(text: str) -> tuple[dict | None, str | None]:
 class _Server(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, project: Project, port: int, dist: Path):
+    def __init__(self, project: Project, port: int, dist: Path, watcher: Watcher):
         self.project = project
         self.dist = dist
+        self.watcher = watcher
         super().__init__((_HOST, port), _Handler)
+
+    def server_bind(self):
+        # HTTPServer also looks up the host's name here, which can be slow, and
+        # until it returns the port is taken but not yet listening.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
 
     def handle_error(self, request, client_address):
         # A browser that closes a tab mid-response is not a fault.
@@ -126,16 +145,18 @@ class _Handler(BaseHTTPRequestHandler):
         port = self.server.server_address[1]
         return len(hosts) == 1 and hosts[0].lower() in (f"{_HOST}:{port}", f"localhost:{port}")
 
-    def _send(self, status: int, content_type: str, body: bytes,
+    def _send(self, status: int, content_type: str, body: bytes | None,
               headers: dict[str, str] | None = None) -> None:
-        """Every response goes through here, so all of them carry the headers."""
+        """Every response goes through here, so all of them carry the headers.
+        A body of None leaves the response open for the caller to write."""
         self.send_response(status)
         for name, value in (_HEADERS | (headers or {})).items():
             self.send_header(name, value)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(body)))
+        if body is not None:
+            self.send_header("Content-Length", str(len(body)))
         self.end_headers()
-        if self.command != "HEAD":
+        if body is not None and self.command != "HEAD":
             self.wfile.write(body)
 
     def _refuse(self, status: int, headers: dict[str, str] | None = None) -> None:
@@ -183,10 +204,34 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/search":
             self._json(search(project, catalog.build(project), params.get("q", "")))
         elif path == "/api/health":
-            self._json({"app": "shield-viewer", "viewer": str(_VIEWER_DIR),
-                        "docsDir": str(project.docs_dir)})
+            self._json(health(project))
+        elif path == "/api/events":
+            self._events()
         else:
             self._json({"error": "not_found"}, HTTPStatus.NOT_FOUND)
+
+    def _events(self) -> None:
+        """Server-sent events, until the browser goes away."""
+        watcher = self.server.watcher
+        # Subscribed before the headers, so nothing after them is missed.
+        changes = watcher.subscribe()
+        try:
+            self._send(HTTPStatus.OK, "text/event-stream", None)
+            if self.command == "HEAD":
+                return
+            ping_at = time.monotonic() + _PING_SECONDS
+            while True:
+                try:
+                    paths = changes.get(timeout=max(ping_at - time.monotonic(), 0))
+                    message = f"event: change\ndata: {json.dumps({'paths': paths})}\n\n"
+                except queue.Empty:
+                    message = ": ping\n\n"
+                    ping_at = time.monotonic() + _PING_SECONDS
+                self.wfile.write(message.encode())
+        except OSError:
+            pass  # closed; an error page cannot follow a stream
+        finally:
+            watcher.unsubscribe(changes)
 
     def _read_document(self, path: str) -> str | None:
         """path must already be known to be in the index."""
@@ -254,6 +299,7 @@ class _Handler(BaseHTTPRequestHandler):
         self._send(HTTPStatus.OK, _HTML, body)
 
 
-def make_server(project: Project, port: int, dist: Path) -> ThreadingHTTPServer:
+def make_server(project: Project, port: int, dist: Path,
+                watcher: Watcher) -> ThreadingHTTPServer:
     """A server bound to loopback. Port 0 picks a free one."""
-    return _Server(project, port, dist)
+    return _Server(project, port, dist, watcher)
