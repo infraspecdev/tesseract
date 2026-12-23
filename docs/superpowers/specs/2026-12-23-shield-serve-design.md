@@ -27,6 +27,7 @@ directly, so what you see is always what is on disk.
 - Hosting, sign-in or sharing over a network.
 - Exporting HTML files. Sending someone a single HTML page is no longer supported.
 - A database or a stored search index.
+- A backlog page. `/backlog` still shows the backlog.
 - Fixing `/backlog`'s default paths in other projects. That is a separate bug.
 
 ## What would make this a failure
@@ -59,6 +60,8 @@ Reading docs/shield. Pages update as files change.
 
 - The folder is the command's argument, else `output_dir` in `.shield.json`, else
   `docs/shield` at the repo root.
+- `docs/lld/` comes from the project that owns that folder: the nearest parent with a
+  `.shield.json`, else the git root.
 - If port 4747 is taken by a viewer for the same folder, that one is reused. If
   something else has it, the next free port is used.
 - The command starts the server in the background and reports the URL. It runs until
@@ -90,11 +93,22 @@ Reading docs/shield. Pages update as files change.
 | **Search** | Matches in any document, grouped by feature, with the surrounding line |
 
 - "Implement" on a card is complete when every story is finished. It is in progress
-  when some are, or when a code review exists.
-- Markdown files Shield does not recognise, such as `handoff.md`, are listed under
-  "Other". Files whose names start with a dot stay hidden.
+  once any story is started, in review or finished, or when a code review exists.
+- Story progress counts finished stories, and shows how many are in review separately.
+- Markdown files Shield does not recognise are listed under "Other": in the feature for
+  files such as `handoff.md`, and in the sidebar for files that belong to no feature.
+  Files whose names start with a dot stay hidden.
 - Links between documents, such as `./trd.md#high-level-design`, open inside the viewer.
-  Heading links use the same anchors as today.
+
+### Heading links
+
+Shield's templates give headings explicit anchors, such as
+`## §7 High-Level Design {#high-level-design}`. The old site ignored them: it printed
+`{#high-level-design}` in the heading, and links to it did not land. The viewer fixes this.
+
+- An explicit anchor is used as written and is not shown in the heading.
+- A heading without one gets the same anchor as on the old site.
+- The old site's anchor for an explicit heading still works, so saved links keep working.
 - Light and dark themes follow the system setting.
 
 ### Older and imperfect files
@@ -156,8 +170,8 @@ The docs can contain confidential plans, and they can contain text written by ot
 - The server listens on `127.0.0.1` only. There is no option to change that.
 - Requests with an unexpected `Host` header are refused, and no cross-origin access is
   allowed. This stops other websites from reading the docs through the browser.
-- Only documents found by the scan, and images inside the two docs folders, are served.
-  Paths and symlinks that lead outside them are refused.
+- Only files listed in the viewer's own index, and images inside the two docs folders,
+  are served. Paths and symlinks that lead outside them are refused.
 - HTML inside Markdown is sanitised, Mermaid runs in strict mode, and a content
   security policy blocks outside scripts and connections.
 
@@ -169,7 +183,11 @@ The docs can contain confidential plans, and they can contain text written by ot
   `rerender_all.py`, `site_pages.py`, `write_shield_assets.py`, `shield/templates/`,
   and the generated site files in `shield/examples/python-api/`. The example's only
   copy of its plan, `plan.html`, stays.
-- The `*_html` entries leave `output-paths.yaml`.
+- The `*_html` entries leave `output-paths.yaml`. `/plan-review` still finds older HTML
+  plans, using their literal paths.
+- Tests, CI jobs and pre-commit hooks that use the deleted files are moved to the viewer
+  or removed. The Mermaid version check follows Mermaid to the app's lockfile, and the
+  older-project tests run against the viewer.
 - HTML already in a user's project is left alone. The gitignore entries stay, so old
   files do not show up as changes.
 - `check_render_separation.py` stays and loses its `render.md` exemption.
@@ -187,7 +205,8 @@ Test-first throughout.
   a diagram draw, search, and see an edit appear without a reload.
 - **Old site comparison, before anything is deleted:** every page the old renderer
   builds, for this repo and the example, must be reachable in the viewer with the same
-  headings, and every heading link must still resolve.
+  headings, apart from the `{#...}` text. Every link that worked must still work. Links
+  to files that do not exist are listed as known exceptions.
 - **Evals:** `/shield serve` starts a working viewer and writes nothing to the project.
   `/shield render` points to it and builds no HTML. `prd-docs/05-end-to-end-render` is
   replaced. Each new eval must fail on 2.33.0 first.
