@@ -7,6 +7,7 @@ Markdown files.
 from __future__ import annotations
 
 import json
+import math
 import os
 import re
 import sys
@@ -91,6 +92,29 @@ def _read_json(project: Project, path: Path) -> object:
         return None
 
 
+def _finite(text: str) -> float:
+    number = float(text)
+    if not math.isfinite(number):
+        raise ValueError(f"{text} is not a number JSON allows")
+    return number
+
+
+def load_plan(text: str) -> tuple[dict | None, str | None]:
+    """(plan, error). The one way to read a plan.json, so that the index counts only
+    what the plan page can show. NaN and Infinity, also from a number that is too
+    large, are refused: the browser cannot parse them."""
+    try:
+        plan = json.loads(text, parse_constant=_finite, parse_float=_finite)
+    except json.JSONDecodeError as error:
+        return None, (f"plan.json is not valid JSON: {error.msg} "
+                      f"(line {error.lineno}, column {error.colno})")
+    except (ValueError, RecursionError) as error:
+        return None, f"plan.json could not be read: {error}"
+    if not isinstance(plan, dict):
+        return None, "plan.json does not hold a JSON object"
+    return plan, None
+
+
 def _title_and_start(folder_name: str) -> tuple[str, str | None]:
     title, started = folder_name, None
     if match := _DATED_FEATURE.match(folder_name):
@@ -143,8 +167,8 @@ def _review_run(project: Project, is_inside: Callable[[Path], bool], run: Path) 
 
 def _stories(project: Project, plan: Path) -> dict | None:
     """Story counts, or None if the file does not hold a list of epics."""
-    data = _read_json(project, plan)
-    epics = data.get("epics") if isinstance(data, dict) else None
+    data, _ = load_plan(_read_text(project, plan))
+    epics = data.get("epics") if data else None
     if not isinstance(epics, list):
         return None
     statuses = [

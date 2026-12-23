@@ -8,7 +8,6 @@ folders and the app's own build.
 from __future__ import annotations
 
 import json
-import math
 import os
 import queue
 import socketserver
@@ -68,27 +67,6 @@ def health(project: Project) -> dict:
     """What /api/health says. It identifies a viewer that can be reused."""
     return {"app": "shield-viewer", "viewer": str(_VIEWER_DIR),
             "docsDir": str(project.docs_dir)}
-
-
-def _finite(text: str) -> float:
-    number = float(text)
-    if not math.isfinite(number):
-        raise ValueError(f"{text} is not a number JSON allows")
-    return number
-
-
-def _load_plan(text: str) -> tuple[dict | None, str | None]:
-    """(plan, error). NaN and Infinity are refused: the browser cannot parse them."""
-    try:
-        plan = json.loads(text, parse_constant=_finite, parse_float=_finite)
-    except json.JSONDecodeError as error:
-        return None, (f"plan.json is not valid JSON: {error.msg} "
-                      f"(line {error.lineno}, column {error.colno})")
-    except (ValueError, RecursionError) as error:
-        return None, f"plan.json could not be read: {error}"
-    if not isinstance(plan, dict):
-        return None, "plan.json does not hold a JSON object"
-    return plan, None
 
 
 class _Server(ThreadingHTTPServer):
@@ -259,7 +237,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         ref = next((d for d in feature["documents"] if d["kind"] == "plan_json"), None)
         text = self._read_document(ref["path"]) if ref else None
-        plan, error = (None, None) if text is None else _load_plan(text)
+        plan, error = (None, None) if text is None else catalog.load_plan(text)
         self._json({"plan": plan, "error": error})
 
     def _image(self, path: str) -> None:

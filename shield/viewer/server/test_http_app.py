@@ -164,6 +164,19 @@ def test_plan_the_browser_cannot_use_is_an_error(server, project, text):
     assert result["error"]
 
 
+@pytest.mark.parametrize("number, stories", [("NaN", 0), ("Infinity", 0), ("1e999", 0), ("1e9", 1)])
+def test_index_counts_stories_only_of_a_plan_that_opens(server, project, number, stories):
+    _write(project.docs_dir, "f/plan.json",
+           f'{{"estimate": {number}, "epics": [{{"stories": [{{"status": "done"}}]}}]}}')
+
+    [feature] = _json(server, "/api/index")["features"]
+
+    opens = _json(server, "/api/plan?feature=f")["plan"] is not None
+    assert opens is bool(stories)
+    assert (feature["stories"] or {"total": 0})["total"] == stories
+    assert feature["steps"][-1]["state"] == ("done" if opens else "none")
+
+
 def test_feature_without_plan_and_unknown_feature(server, project):
     _write(project.docs_dir, "g/prd.md")
 
