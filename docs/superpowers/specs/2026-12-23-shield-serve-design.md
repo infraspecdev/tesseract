@@ -62,7 +62,7 @@ Reading docs/shield. Pages update as files change.
 - The folder is the command's argument, else `output_dir` in `.shield.json`, else
   `docs/shield` at the repo root.
 - `docs/lld/` comes from the project that owns that folder: the nearest parent with a
-  `.shield.json`, else the git root.
+  `.shield.json`, else the git root, else the folder that holds `docs/shield`.
 - If port 4747 is taken by a viewer for the same folder, that one is reused. If
   something else has it, the next free port is used.
 - The command starts the server in the background and reports the URL. It runs until

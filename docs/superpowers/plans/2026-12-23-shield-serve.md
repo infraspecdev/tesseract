@@ -96,7 +96,7 @@ Rules the tests pin:
 | Topic | Rule |
 |---|---|
 | Docs folder | Argument, else `output_dir` in the nearest `.shield.json` at or above `cwd`, else `docs/shield` at the git root (else `cwd`) |
-| Project root | Nearest ancestor of the docs folder with `.shield.json`, else the git root, else the docs folder |
+| Project root | Nearest ancestor of the docs folder with `.shield.json`, else the git root, else the folder that holds `docs/shield`, else the docs folder itself |
 | Feature title | Drop a trailing `-YYYYMMDD`, turn hyphens into spaces, capitalise the first letter |
 | Feature order | Newest `started` first, no date last, ties by id |
 | Document title | Research, PRD, TRD, Architecture, Plan; an LLD's file name without `lld-`; for others, the file name with hyphens as spaces |
