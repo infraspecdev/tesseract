@@ -54,6 +54,39 @@ def test_feature_title_and_start_date(project):
     }
 
 
+@pytest.mark.parametrize("folder, title", [
+    ("plan-trd-refactor-20260524", "Plan TRD refactor"),
+    ("pm-restructure-v0-20260521", "PM restructure v0"),
+    ("ai-ui-for-ci-and-api", "AI UI for CI and API"),
+    ("Api-lld", "API LLD"),
+    # Only whole words.
+    ("apis-in-paint-20260101", "Apis in paint"),
+    ("prds-again", "Prds again"),
+])
+def test_acronyms_in_a_feature_title_are_capitals(project, folder, title):
+    _write(project, f"docs/shield/{folder}/prd.md")
+
+    assert _only_feature(project)["title"] == title
+
+
+def test_acronyms_in_file_titles_are_capitals(project):
+    run = _review(project)
+    for name in ("sre", "dx-engineer", "architect"):
+        _write(project, f"{run}/detailed/{name}.md")
+    _write(project, "docs/shield/f/lld-api-store.md")
+    _write(project, "docs/shield/ai-agents-review.md", "# ai agents, as the author wrote it\n")
+    _write(project, "docs/lld/pm.md")
+
+    index = catalog.build(project)
+
+    [feature] = index["features"]
+    assert [r["title"] for r in feature["reviews"]["prd"][0]["reports"]] == [
+        "architect", "DX engineer", "SRE"]
+    assert [d["title"] for d in feature["documents"]] == ["API-store"]
+    assert [d["title"] for d in index["other"]] == ["AI agents review"]
+    assert [d["title"] for d in index["designDocs"]] == ["PM"]
+
+
 def test_features_sort_newest_first_undated_last(project):
     for name in ["auth", "old-20260101", "b-new-20260601", "a-new-20260601"]:
         _write(project, f"docs/shield/{name}/prd.md")
@@ -199,7 +232,7 @@ def test_review_run_files_are_sorted_into_roles(project):
 
     assert review["summary"]["path"] == f"{run}/summary.md"
     assert review["enhanced"]["path"] == f"{run}/enhanced-prd.md"
-    assert review["enhanced"]["title"] == "enhanced prd"
+    assert review["enhanced"]["title"] == "enhanced PRD"
     assert _paths(review["reports"]) == [
         f"{run}/detailed/agile-coach.md", f"{run}/detailed/dx-engineer.md"]
     assert _paths(review["other"]) == [f"{run}/source-prd.md"]

@@ -26,6 +26,7 @@ _TITLES = {"research": "Research", "prd": "PRD", "trd": "TRD",
 # step -> the document kinds that complete it, preferred first
 _DOCUMENT_STEPS = (("research", ("research",)), ("prd", ("prd",)),
                    ("trd", ("trd", "architecture")), ("plan", ("plan", "plan_json")))
+_ACRONYMS = re.compile(r"\b(?:prd|trd|pm|lld|ai|sre|dx|api|ci|ui)\b", re.IGNORECASE)
 _FINISHED = ("done", "completed")
 _DATED_FEATURE = re.compile(r"^(.+)-(\d{8})$")
 _DATED_RUN = re.compile(r"^(\d{4}-\d{2}-\d{2})(?:_(\d+))?$")
@@ -34,11 +35,16 @@ _VERDICT = re.compile(r"Verdict:[ \t*]*([^*\n]+)")
 _VERDICT_LIMIT = 80
 
 
+def _title(name: str) -> str:
+    """A file or folder name as a title. Every title made from a name comes from here."""
+    return _ACRONYMS.sub(lambda word: word[0].upper(), name)
+
+
 def _ref(project: Project, path: Path, kind: str) -> dict:
     if kind == "lld":
-        title = path.stem.removeprefix("lld-")
+        title = _title(path.stem.removeprefix("lld-"))
     else:
-        title = _TITLES.get(kind) or path.stem.replace("-", " ")
+        title = _TITLES.get(kind) or _title(path.stem.replace("-", " "))
     return {"path": path.relative_to(project.root).as_posix(), "title": title,
             "kind": kind, "format": path.suffix[1:]}
 
@@ -123,7 +129,7 @@ def _title_and_start(folder_name: str) -> tuple[str, str | None]:
             title = match[1]
         except ValueError:
             pass  # eight digits that are not a date stay in the title
-    title = title.replace("-", " ")
+    title = _title(title.replace("-", " "))
     return title[:1].upper() + title[1:], started
 
 
