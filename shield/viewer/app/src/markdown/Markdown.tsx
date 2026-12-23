@@ -1,7 +1,10 @@
 import type { Element, Nodes, Root } from "hast";
 import { toString } from "hast-util-to-string";
 import type { Root as MarkdownRoot } from "mdast";
-import { useLayoutEffect, useMemo, type ComponentProps } from "react";
+import {
+  cloneElement, Fragment, isValidElement, useLayoutEffect, useState, type ComponentProps, type ReactElement,
+  type ReactNode,
+} from "react";
 import ReactMarkdown, { type Components, type ExtraProps } from "react-markdown";
 import { Link } from "react-router-dom";
 import rehypeRaw from "rehype-raw";
@@ -11,6 +14,7 @@ import remarkGfm from "remark-gfm";
 import { visit } from "unist-util-visit";
 import { decodePart } from "../paths";
 import { EXPLICIT_ID, headingAnchors, type Heading, type HeadingSource } from "./anchors";
+import { keepKeys, type Block, type Keyed } from "./blocks";
 import { docUrl, resolveLink } from "./links";
 import { Mermaid } from "./Mermaid";
 
@@ -133,6 +137,19 @@ function rehypeAddress({ path, found, headings }: { path: string; found: FoundHe
   };
 }
 
+/** Runs last. Lists the elements at the top level, in order. */
+function rehypeFindBlocks({ blocks }: { blocks: Block[] }) {
+  return (tree: Root, file: { toString(): string }) => {
+    const text = String(file);
+    for (const node of tree.children) {
+      if (node.type !== "element") continue;
+      const start = node.position?.start.offset, end = node.position?.end.offset;
+      const source = start === undefined || end === undefined ? toString(node) : text.slice(start, end);
+      blocks.push({ tag: node.tagName, source });
+    }
+  };
+}
+
 function DocumentLink({ node: _, href, ...props }: ComponentProps<"a"> & ExtraProps) {
   return props.target ? <a href={href} {...props} /> : <Link to={href!} {...props} />;
 }
@@ -162,21 +179,49 @@ interface Props {
   onHeadings?: (headings: Heading[]) => void;
 }
 
+interface Shown extends Keyed {
+  path: string;
+  text: string;
+  content: ReactNode;
+  headings: Heading[];
+}
+
+function read(path: string, text: string, previous?: Shown): Shown {
+  const found: FoundHeading[] = [];
+  const headings: Heading[] = [];
+  const blocks: Block[] = [];
+  // Called, not rendered: it has no hooks, and the headings are then known at once.
+  const { props } = ReactMarkdown({
+    children: text,
+    remarkPlugins: [remarkGfm, remarkFrontmatter, [remarkFindHeadings, { found }]],
+    // Without a prefix, because the sanitiser adds the same one.
+    remarkRehypeOptions: { clobberPrefix: "" },
+    rehypePlugins: [rehypeRaw, [rehypeSanitize, SCHEMA], [rehypeAddress, { path, found, headings }],
+      [rehypeFindBlocks, { blocks }]],
+    components: COMPONENTS,
+  }) as ReactElement<{ children?: ReactNode }>;
+  const keyed = keepKeys(previous?.path === path ? previous : undefined, blocks);
+  // Its own keys count the elements of each kind, so an added paragraph would move the
+  // text of every later one to another element.
+  let used = 0, key = -1, texts = 0;
+  const content = [props.children].flat().map((child: ReactNode) => {
+    if (isValidElement(child)) {
+      key = keyed.blocks[used++].key;
+      texts = 0;
+      return cloneElement(child, { key });
+    }
+    // The space after a block. Without a key it would stay in its place in the list, and
+    // React would take the blocks out and put them back around it.
+    return <Fragment key={`${key} text ${texts++}`}>{child}</Fragment>;
+  });
+  return { ...keyed, path, text, content, headings };
+}
+
 export function Markdown({ path, text, onHeadings }: Props) {
-  const { content, headings } = useMemo(() => {
-    const found: FoundHeading[] = [];
-    const headings: Heading[] = [];
-    // Called, not rendered: it has no hooks, and the headings are then known at once.
-    const content = ReactMarkdown({
-      children: text,
-      remarkPlugins: [remarkGfm, remarkFrontmatter, [remarkFindHeadings, { found }]],
-      // Without a prefix, because the sanitiser adds the same one.
-      remarkRehypeOptions: { clobberPrefix: "" },
-      rehypePlugins: [rehypeRaw, [rehypeSanitize, SCHEMA], [rehypeAddress, { path, found, headings }]],
-      components: COMPONENTS,
-    });
-    return { content, headings };
-  }, [path, text]);
+  const [shown, setShown] = useState(() => read(path, text));
+  // Set while rendering, which React allows for a component's own state.
+  if (shown.path !== path || shown.text !== text) setShown(read(path, text, shown));
+  const { content, headings } = shown;
 
   useLayoutEffect(() => onHeadings?.(headings), [headings, onHeadings]);
   return content;

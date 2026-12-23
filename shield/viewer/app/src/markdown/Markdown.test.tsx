@@ -166,3 +166,17 @@ it("does not load mermaid when there is no diagram", async () => {
   expect(find(page, "pre code")[0].textContent).toBe("flowchart LR\n");
   expect(mermaidLoaded).not.toHaveBeenCalled();
 });
+
+it("keeps the elements of a document when blocks of the same kind are added above them", () => {
+  const show = (text: string) => <MemoryRouter><Markdown path="docs/a.md" text={text} /></MemoryRouter>;
+  const { rerender } = render(show("# T\n\nfirst\n\n---\n\n```\ncode\n```\n\nlast\n"));
+  const last = screen.getByText("last"), code = screen.getByText("code");
+  // Taking an element out and putting it back would lose the reader's place too.
+  const changes = new MutationObserver(() => {});
+  changes.observe(document.body, { childList: true, subtree: true });
+  rerender(show("# T\n\nnew\n\n---\n\n```\nnew code\n```\n\nfirst\n\n---\n\n```\ncode\n```\n\nlast, *changed*\n"));
+  expect(screen.getByText("code")).toBe(code);
+  expect(last.textContent).toBe("last, changed");
+  const removed = changes.takeRecords().flatMap(({ removedNodes }) => [...removedNodes]);
+  expect(removed.filter((node) => node instanceof Element)).toEqual([]);
+});

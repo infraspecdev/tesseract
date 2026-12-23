@@ -108,10 +108,26 @@ test("an edit on disk appears without a reload and keeps the scroll position", a
   await page.mouse.wheel(0, 3000);
   await expect.poll(() => scrollY(page)).toBe(3000);
 
-  await appendFile(viewer.file(`${BACKLOG}/trd.md`), "\n\nAdded while it was open.\n");
+  const file = viewer.file(`${BACKLOG}/trd.md`);
+  await appendFile(file, "\n\nAdded while it was open.\n");
   await expect(page.getByText("Added while it was open.")).toBeAttached();
   await allDrawn(page);
   expect(await scrollY(page)).toBe(3000);
+
+  // Text above the reader moves the text they are reading down the page, not out of view.
+  const line = await topBlock(page);
+  const reading = await page.locator(`article [data-line="${line}"]`).first().elementHandle();
+  const text = await reading!.evaluate((one) => one.textContent);
+  const before = await reading!.evaluate((one) => one.getBoundingClientRect().top);
+  const added = Array.from({ length: 40 }, (_, i) => `Added above, ${i + 1}.`).join("\n\n");
+  await writeFile(file, (await readFile(file, "utf8")).replace("\n## §2 ", `\n${added}\n\n---\n\n## §2 `));
+  await expect(page.getByText("Added above, 40.")).toBeAttached();
+  await allDrawn(page);
+  const now = () => page.evaluate((wanted) =>
+    [...document.querySelectorAll("article [data-line]")]
+      .find((one) => one.textContent === wanted)?.getBoundingClientRect().top, text);
+  await expect.poll(async () => Math.abs((await now())! - before)).toBeLessThan(5);
+  expect(await scrollY(page)).toBeGreaterThan(4000);
   expect(await page.evaluate(() => "isSamePage" in window)).toBe(true);
 });
 
