@@ -43,8 +43,11 @@ afterEach(() => void vi.restoreAllMocks());
 
 /** What the pages below are told about their content. */
 let isReady: boolean;
+/** For each image, whether it has loaded or failed. */
+let images: boolean[];
 beforeEach(() => {
   isReady = true;
+  images = [];
 });
 
 function Page() {
@@ -55,6 +58,9 @@ function Page() {
   return (
     <div ref={root}>
       <p>{pathname}</p>
+      {images.map((complete, i) => <img key={i} alt="" ref={(image) => {
+        if (image) Object.defineProperty(image, "complete", { configurable: true, value: complete });
+      }} />)}
       <details><summary>More</summary><h2>Heading</h2></details>
       <Link to="/b">Next</Link>
       <Link to="/c">Far</Link>
@@ -198,4 +204,43 @@ it("does not let the end of one visit switch on saving for the next", async () =
   limit = 1000;
   await press("Back");
   expect(window.scrollY).toBe(500);
+});
+
+const finish = (image: Element, type: "load" | "error") => {
+  Object.defineProperty(image, "complete", { configurable: true, value: true });
+  act(() => void image.dispatchEvent(new Event(type))); // These events do not bubble.
+};
+
+it.each([["/a", 500], ["/a#heading", 70]])("waits at %s for images to load or fail", (address, place) => {
+  images = [false, false];
+  if (address === "/a") reload();
+  else {
+    limit = 40;
+    open(address);
+  }
+  const [first, second] = document.querySelectorAll("img");
+  finish(first, "error");
+  scrollEvent(); // At 40. Must not be remembered.
+  expect(window.scrollY).toBe(40);
+  limit = 900;
+  finish(second, "load");
+  expect(window.scrollY).toBe(place);
+  expect(resized.size).toBe(0);
+});
+
+it("waits no longer than 10 seconds", () => {
+  vi.useFakeTimers();
+  try {
+    images = [false];
+    reload();
+    vi.advanceTimersByTime(9_999);
+    grow(300);
+    expect(window.scrollY).toBe(300);
+    vi.advanceTimersByTime(1);
+    grow(900);
+    expect(window.scrollY).toBe(300);
+    expect(resized.size).toBe(0);
+  } finally {
+    vi.useRealTimers();
+  }
 });

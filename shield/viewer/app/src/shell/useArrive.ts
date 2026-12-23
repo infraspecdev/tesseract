@@ -3,8 +3,16 @@ import { useLocation } from "react-router-dom";
 import { savedPosition, savePosition } from "./scrollMemory";
 
 const READER_MOVES = ["wheel", "touchstart", "pointerdown", "keydown"];
+const IMAGE_ENDS = ["load", "error"];
 
-const isDrawing = (root: HTMLElement) => root.querySelector('[aria-busy="true"]') !== null;
+/** An image or a drawing that never comes must not hold the page for ever. */
+const LONGEST_MS = 10_000;
+
+/** True while a diagram is being drawn or an image is loading: it then has no height
+ * yet. An image that failed is complete too. */
+const isUnfinished = (root: HTMLElement) =>
+  root.querySelector('[aria-busy="true"]') !== null
+  || [...root.querySelectorAll("img")].some((image) => !image.complete);
 
 /** One stay at one entry of the history. */
 interface Visit {
@@ -16,12 +24,16 @@ interface Visit {
 
 /** Calls move now, and again whenever the page changes, until all of its content is
  * there. Then never again, whether or not the page got to where it should be: later
- * changes are not part of arriving. Stops as soon as the reader does anything. */
+ * changes are not part of arriving. Stops as soon as the reader does anything, and
+ * after LONGEST_MS. */
 function arrive(visit: Visit, root: HTMLElement, isReady: () => boolean, move: () => void): () => void {
+  const update = () => visit.update();
   const disconnect = () => {
+    clearTimeout(limit);
     sizes.disconnect();
     drawings.disconnect();
     READER_MOVES.forEach((name) => window.removeEventListener(name, end));
+    IMAGE_ENDS.forEach((name) => root.removeEventListener(name, update, true));
     visit.update = () => {};
   };
   const end = () => {
@@ -30,15 +42,18 @@ function arrive(visit: Visit, root: HTMLElement, isReady: () => boolean, move: (
   };
   visit.update = () => {
     move();
-    if (isReady() && !isDrawing(root)) end();
+    if (isReady() && !isUnfinished(root)) end();
   };
-  const sizes = new ResizeObserver(() => visit.update());
+  const sizes = new ResizeObserver(update);
   // The last drawing can be as large as what it replaces.
-  const drawings = new MutationObserver(() => visit.update());
+  const drawings = new MutationObserver(update);
   sizes.observe(root);
   drawings.observe(root, { subtree: true, childList: true, attributeFilter: ["aria-busy"] });
+  // Capturing, because these events do not bubble.
+  IMAGE_ENDS.forEach((name) => root.addEventListener(name, update, true));
   READER_MOVES.forEach((name) => window.addEventListener(name, end, { passive: true }));
-  visit.update();
+  const limit = setTimeout(end, LONGEST_MS);
+  update();
   return disconnect;
 }
 
@@ -52,7 +67,7 @@ interface Arrival {
   root?: RefObject<HTMLElement | null>;
   /** What the address points at. */
   find?: (root: HTMLElement) => HTMLElement | undefined;
-  /** False while more content is still being loaded, other than diagrams. */
+  /** False while more content is still to come, other than diagrams and images. */
   isReady?: boolean;
 }
 

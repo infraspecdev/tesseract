@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useLocation } from "react-router-dom";
-import { useApi } from "../api/client";
+import { isAnswered, useApi } from "../api/client";
 import type { DocRef, Feature, Index, PlanAnswer } from "../api/types";
 import { docUrl } from "../markdown/links";
 import { pathSegments } from "../paths";
@@ -55,7 +55,7 @@ function Overview({ feature }: { feature: Feature }) {
   const page = useRef<HTMLDivElement>(null);
   useArrive({
     root: page,
-    isReady: Boolean(data ?? error),
+    isReady: isAnswered({ data, error }),
     find: (root) => (hash === `#${DESIGNS}`
       ? root.querySelector<HTMLElement>(`#${DESIGNS}`) ?? undefined : undefined),
   });

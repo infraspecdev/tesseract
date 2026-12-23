@@ -22,6 +22,11 @@ export interface ApiResult<T> {
   loading: boolean;
 }
 
+/** True once there is something to show that will stay. After any error but a 404,
+ * useApi tries again by itself. */
+export const isAnswered = ({ data, error }: Pick<ApiResult<unknown>, "data" | "error">): boolean =>
+  data !== undefined || error?.status === 404;
+
 async function get(url: string, signal: AbortSignal): Promise<{ text: string; data: unknown }> {
   let response: Response, text: string;
   try {

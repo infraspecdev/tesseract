@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { useApi } from "../api/client";
+import { isAnswered, useApi } from "../api/client";
 import type { Feature, Index, PlanAnswer } from "../api/types";
 import { resolveLink } from "../markdown/links";
 import { pathSegments } from "../paths";
@@ -107,7 +107,7 @@ function Stories({ plan, stories, planPath, open, onToggle }: {
 function PlanBody({ feature }: { feature: Feature }) {
   const planPath = feature.documents.find((doc) => doc.kind === "plan_json")?.path;
   const { data, error } = useApi<PlanAnswer>(planAddress(feature));
-  useArrive({ isReady: Boolean(data ?? error) });
+  useArrive({ isReady: isAnswered({ data, error }) });
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // The stories of the last plan that could be read, kept while the file is
   // broken or gone, so that they come back as they were.

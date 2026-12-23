@@ -1,5 +1,5 @@
 import { Link, useSearchParams } from "react-router-dom";
-import { useApi } from "../api/client";
+import { isAnswered, useApi } from "../api/client";
 import type { Index, SearchAnswer, SearchResult } from "../api/types";
 import { docUrl } from "../markdown/links";
 import { count } from "../shell/count";
@@ -62,7 +62,7 @@ export function SearchPage({ index }: { index: Index }) {
   const { data, error } = useApi<SearchAnswer>(
     `/api/search?q=${encodeURIComponent(query.toWellFormed())}`);
   const isShort = Array.from(query).length < SHORTEST;
-  useArrive({ isReady: isShort || Boolean(data ?? error) });
+  useArrive({ isReady: isShort || isAnswered({ data, error }) });
 
   const answer = isShort ? undefined : data;
   // The answer holds at most five lines of a document, and says how many it left out.

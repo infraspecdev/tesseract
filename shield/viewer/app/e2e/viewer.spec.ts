@@ -350,3 +350,55 @@ test("a reload opens the closed section that the link points into", async ({ pag
   await page.reload();
   await expect(heading(page, "Inside")).toBeInViewport();
 });
+
+test("a reload and a link wait for images above the reader", async ({ page, viewer }) => {
+  const names = ["one", "two", "three"];
+  for (const name of names) {
+    await writeFile(viewer.file(`docs/shield/${name}.svg`),
+      '<svg xmlns="http://www.w3.org/2000/svg" width="600" height="900"><rect width="600" height="900"/></svg>');
+  }
+  await writeFile(viewer.file("docs/shield/pictures.md"),
+    `${[...names, "missing"].map((name) => `![${name}](${name}.svg)`).join("\n\n")}\n\n`
+    + `${paragraphs(30, "Before")}\n## Below {#below}\n\n${paragraphs(60, "After")}`);
+  // Later than the text, as from a slow disk.
+  await page.route("**/files/**", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await route.continue();
+  });
+  const allLoaded = () => expect.poll(() => page.evaluate(() =>
+    [...document.images].filter((image) => image.complete).length)).toBe(4);
+
+  await page.goto(`${viewer.url}/doc/docs/shield/pictures.md#below`);
+  await allLoaded();
+  await expect.poll(() => top(heading(page, "Below"))).toBeLessThan(120);
+  await page.mouse.move(700, 400);
+  for (const place of [2600, 1500]) {
+    await page.mouse.wheel(0, place - await scrollY(page));
+    await expect.poll(() => scrollY(page)).toBe(place);
+    await page.waitForTimeout(100);
+    await page.reload();
+    await allLoaded();
+    await expect.poll(() => scrollY(page)).toBe(place);
+    await page.waitForTimeout(300);
+    expect(await scrollY(page)).toBe(place);
+  }
+});
+
+test("a reload waits for a plan that could not be loaded at first", async ({ page, viewer }) => {
+  await page.setViewportSize({ width: 1360, height: 400 });
+  await page.goto(`${viewer.url}/feature/backlog-20260527/plan`);
+  const stories = page.locator("details.story");
+  await expect(stories.first()).toBeVisible();
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 400);
+  await expect.poll(() => scrollY(page)).toBe(400);
+  await page.waitForTimeout(100);
+
+  let isBroken = true;
+  await page.route("**/api/plan?*", (route) => isBroken ? route.fulfill({ status: 500 }) : route.continue());
+  await page.reload();
+  await expect(page.getByText("The viewer answered with an error (500).")).toBeVisible();
+  isBroken = false;
+  await expect(stories.first()).toBeAttached({ timeout: 8000 });
+  await expect.poll(() => scrollY(page)).toBe(400);
+});
