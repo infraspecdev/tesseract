@@ -1,0 +1,32 @@
+:root {
+  color-scheme: light dark;
+
+  --ground: #ffffff; /* page */
+  --chrome: #eef2f7; /* sidebar */
+  --ink: #16202e; /* text */
+  --muted: #525d6c; /* secondary text */
+  --line: #d5dce5; /* rules, unfinished track */
+  --outline: #8793a3; /* input and box borders */
+  --accent: #2149b0; /* links, selection, done */
+  --tint: #e3eafa; /* selected background */
+  --attention: #8a5200; /* blocked, errors */
+
+  --sans: "Atkinson Hyperlegible Next", system-ui, sans-serif;
+  --mono: "Atkinson Hyperlegible Mono", ui-monospace, monospace;
+  --radius: 6px;
+  --text-width: 720px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ground: #141b26;
+    --chrome: #0e141d;
+    --ink: #e6ebf2;
+    --muted: #a5b1c1;
+    --line: #334052;
+    --outline: #7f8da0;
+    --accent: #93b4ff;
+    --tint: #22314f;
+    --attention: #f0b45a;
+  }
+}

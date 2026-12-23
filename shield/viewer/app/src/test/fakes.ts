@@ -1,0 +1,81 @@
+import { act } from "@testing-library/react";
+import { vi } from "vitest";
+import type { Feature, Index } from "../api/types";
+
+/** Stands in for the browser's EventSource. Tests drive it by hand. */
+export class FakeEventSource {
+  static all: FakeEventSource[] = [];
+  /** The streams that have not been closed. */
+  static get open() {
+    return FakeEventSource.all.filter((source) => !source.closed);
+  }
+
+  closed = false;
+  onopen: (() => void) | null = null;
+  onerror: (() => void) | null = null;
+  private changed: (() => void)[] = [];
+
+  constructor(readonly url: string) {
+    FakeEventSource.all.push(this);
+  }
+  addEventListener(type: string, listener: () => void) {
+    if (type === "change") this.changed.push(listener);
+  }
+  close() {
+    this.closed = true;
+  }
+
+  connect() {
+    act(() => this.onopen?.());
+  }
+  fail() {
+    act(() => this.onerror?.());
+  }
+  change() {
+    act(() => this.changed.forEach((listener) => listener()));
+  }
+}
+
+export function useFakeEventSource() {
+  FakeEventSource.all = [];
+  vi.stubGlobal("EventSource", FakeEventSource);
+}
+
+/** Answers every fetch from answer(url), which may be a promise or throw. */
+export function fakeFetch(answer: (url: string) => unknown) {
+  const fetch = vi.fn(async (url: string) => {
+    const body = await answer(url);
+    return body instanceof Response ? body : Response.json(body);
+  });
+  vi.stubGlobal("fetch", fetch);
+  return fetch;
+}
+
+export function setTabHidden(hidden: boolean) {
+  Object.defineProperty(document, "hidden", { configurable: true, value: hidden });
+  act(() => void document.dispatchEvent(new Event("visibilitychange")));
+}
+
+export function makeFeature(changes: Partial<Feature> = {}): Feature {
+  return {
+    id: "backlog-20260527",
+    title: "Backlog",
+    started: "2026-05-27",
+    steps: [
+      { name: "research", state: "none", path: null },
+      { name: "prd", state: "done", path: "docs/shield/backlog-20260527/prd.md" },
+      { name: "trd", state: "done", path: "docs/shield/backlog-20260527/trd.md" },
+      { name: "plan", state: "done", path: "docs/shield/backlog-20260527/plan.json" },
+      { name: "build", state: "started", path: null },
+    ],
+    documents: [],
+    other: [],
+    reviews: { prd: [], plan: [], code: [] },
+    stories: { total: 11, finished: 5, inReview: 2, inProgress: 0, blocked: 0 },
+    ...changes,
+  };
+}
+
+export function makeIndex(changes: Partial<Index> = {}): Index {
+  return { docsDir: "docs/shield", features: [makeFeature()], designDocs: [], other: [], ...changes };
+}

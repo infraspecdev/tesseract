@@ -52,3 +52,7 @@ shield/tests/output/
 **/docs/shield/shield.css
 **/docs/shield/shield-nav.js
 **/docs/shield/shield-dashboard.js
+
+# Shield viewer app
+shield/viewer/app/node_modules/
+shield/viewer/app/test-results/
