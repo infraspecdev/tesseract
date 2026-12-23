@@ -55,6 +55,7 @@ function Overview({ feature }: { feature: Feature }) {
   const page = useRef<HTMLDivElement>(null);
   useArrive({
     root: page,
+    isReady: Boolean(data ?? error),
     find: (root) => (hash === `#${DESIGNS}`
       ? root.querySelector<HTMLElement>(`#${DESIGNS}`) ?? undefined : undefined),
   });

@@ -290,3 +290,63 @@ test("Back and reload return to where the reader was", async ({ page, viewer }) 
   await page.goBack();
   await isBack();
 });
+
+const paragraphs = (count: number, word: string) =>
+  Array.from({ length: count }, (_, i) => `${word} ${i + 1}.\n`).join("\n");
+
+test("a document that is now shorter stays still after Back", async ({ page, viewer }) => {
+  const file = viewer.file("docs/shield/long.md");
+  await writeFile(file, paragraphs(200, "Line"));
+  await page.goto(`${viewer.url}/doc/docs/shield/long.md`);
+  await page.mouse.move(700, 400);
+  await expect(page.getByText("Line 200.")).toBeAttached();
+  await page.mouse.wheel(0, 5000);
+  await expect.poll(() => scrollY(page)).toBe(5000);
+  await page.getByRole("link", { name: "All features" }).click();
+  await expect(heading(page, "All features")).toBeVisible();
+
+  await writeFile(file, paragraphs(80, "Line"));
+  await page.goBack();
+  await expect(page.getByText("Line 80.")).toBeInViewport();
+  const place = await scrollY(page);
+  await appendFile(file, `\n${paragraphs(100, "More")}`);
+  await expect(page.getByText("More 100.")).toBeAttached();
+  await page.waitForTimeout(300); // A wrong move would come with the next layout.
+  expect(await scrollY(page)).toBe(place);
+});
+
+test("a plan whose stories are closed by a reload stays still when stories are added", async ({ page, viewer }) => {
+  await page.setViewportSize({ width: 1360, height: 500 });
+  await page.goto(`${viewer.url}/feature/backlog-20260527/plan`);
+  const summaries = page.locator("details.story summary");
+  await expect(summaries.first()).toBeVisible();
+  for (const summary of await summaries.all()) await summary.click();
+  await page.mouse.move(700, 300);
+  await page.mouse.wheel(0, 20000);
+  await expect.poll(() => scrollY(page)).toBeGreaterThan(3000);
+  const opened = await scrollY(page);
+  await page.waitForTimeout(100);
+  await page.reload();
+  await expect(summaries.last()).toBeInViewport();
+  const place = await scrollY(page);
+  expect(place).toBeLessThan(opened);
+
+  const file = viewer.file(`${BACKLOG}/plan.json`);
+  const plan = JSON.parse(await readFile(file, "utf8"));
+  const { stories } = plan.epics.at(-1);
+  for (let i = 1; i <= 60; i += 1) stories.push({ ...stories[0], id: `NEW-${i}`, name: `New story ${i}` });
+  await writeFile(file, JSON.stringify(plan));
+  await expect(page.getByText("New story 60")).toBeAttached();
+  await page.waitForTimeout(300);
+  expect(await scrollY(page)).toBe(place);
+});
+
+test("a reload opens the closed section that the link points into", async ({ page, viewer }) => {
+  await writeFile(viewer.file("docs/shield/closed.md"),
+    `${paragraphs(60, "Before")}\n<details><summary>More</summary>\n\n## Inside {#inside}\n\n</details>\n\n${paragraphs(60, "After")}`);
+  await page.goto(`${viewer.url}/doc/docs/shield/closed.md#inside`);
+  await expect(heading(page, "Inside")).toBeInViewport();
+  await expect.poll(() => page.evaluate(() => Object.keys(sessionStorage).length)).toBe(1);
+  await page.reload();
+  await expect(heading(page, "Inside")).toBeInViewport();
+});

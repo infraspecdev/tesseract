@@ -56,9 +56,14 @@ function DocumentBody({ document: { path, title, format, text } }: { document: D
   const article = useRef<HTMLElement>(null);
   const [headings, setHeadings] = useState<Heading[]>();
 
-  useArrive({ root: article, find: (root) => findTarget(root, hash, search) });
-
   const isMarkdown = format === "md";
+  useArrive({
+    root: article,
+    find: (root) => findTarget(root, hash, search),
+    // The title and the contents come with the headings, and take up space.
+    isReady: !isMarkdown || headings !== undefined,
+  });
+
   const ownTitle = isMarkdown ? headings?.find(({ level }) => level === 1)?.text : undefined;
   return (
     <div className="document">

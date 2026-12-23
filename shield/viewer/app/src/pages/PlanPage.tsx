@@ -107,6 +107,7 @@ function Stories({ plan, stories, planPath, open, onToggle }: {
 function PlanBody({ feature }: { feature: Feature }) {
   const planPath = feature.documents.find((doc) => doc.kind === "plan_json")?.path;
   const { data, error } = useApi<PlanAnswer>(planAddress(feature));
+  useArrive({ isReady: Boolean(data ?? error) });
   const [open, setOpen] = useState<ReadonlySet<string>>(new Set());
   // The stories of the last plan that could be read, kept while the file is
   // broken or gone, so that they come back as they were.
@@ -140,7 +141,6 @@ function PlanBody({ feature }: { feature: Feature }) {
 }
 
 function Plan({ feature }: { feature: Feature }) {
-  useArrive();
   return (
     <>
       <title>{`${feature.title} plan - Shield`}</title>

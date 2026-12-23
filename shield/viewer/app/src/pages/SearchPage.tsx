@@ -61,9 +61,9 @@ export function SearchPage({ index }: { index: Index }) {
   // Holds an answer only for this query, never for the one before.
   const { data, error } = useApi<SearchAnswer>(
     `/api/search?q=${encodeURIComponent(query.toWellFormed())}`);
-  useArrive();
-
   const isShort = Array.from(query).length < SHORTEST;
+  useArrive({ isReady: isShort || Boolean(data ?? error) });
+
   const answer = isShort ? undefined : data;
   // The answer holds at most five lines of a document, and says how many it left out.
   const total = answer &&

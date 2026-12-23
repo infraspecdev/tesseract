@@ -10,6 +10,7 @@ let scrolled: Element[];
 beforeEach(() => {
   useFakeEventSource();
   vi.stubGlobal("scrollTo", vi.fn());
+  vi.stubGlobal("ResizeObserver", class { observe() {} disconnect() {} });
   scrolled = [];
   Element.prototype.scrollIntoView = function () {
     scrolled.push(this);
@@ -98,7 +99,8 @@ it("says why there are no milestones when plan.json is broken", async () => {
 
 it("goes to the component designs when the address asks for them", async () => {
   await open(feature, "/feature/backlog-20260527#component-designs");
-  expect(scrolled).toEqual([screen.getByRole("region", { name: "Component designs" })]);
+  // More than once, because the milestones arrive later and take up space.
+  expect(new Set(scrolled)).toEqual(new Set([screen.getByRole("region", { name: "Component designs" })]));
 });
 
 it("shows not found for an unknown feature", async () => {

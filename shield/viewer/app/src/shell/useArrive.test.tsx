@@ -2,7 +2,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useRef } from "react";
 import { Link, MemoryRouter, useLocation, useNavigate } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { takeOverScrolling } from "./scrollMemory";
 import { useArrive } from "./useArrive";
 
@@ -39,16 +39,25 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => void vi.restoreAllMocks());
+
+/** What the pages below are told about their content. */
+let isReady: boolean;
+beforeEach(() => {
+  isReady = true;
+});
+
 function Page() {
   const { pathname, hash } = useLocation();
   const root = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-  useArrive({ root, find: () => (hash ? screen.getByText("Heading") : undefined) });
+  useArrive({ root, isReady, find: () => (hash ? screen.getByText("Heading") : undefined) });
   return (
     <div ref={root}>
       <p>{pathname}</p>
-      <h2>Heading</h2>
+      <details><summary>More</summary><h2>Heading</h2></details>
       <Link to="/b">Next</Link>
+      <Link to="/c">Far</Link>
       <Link to="#heading">Jump</Link>
       <button onClick={() => navigate(-1)}>Back</button>
     </div>
@@ -68,13 +77,21 @@ it("goes back to where the reader was, and starts a new page at the top", async 
   expect(window.scrollY).toBe(500);
 });
 
-it("returns there after a reload, once the page has grown enough", () => {
-  const first = open();
+/** Leaves the page at 500 and opens it again, when it is not yet as long. */
+function reload(address = "/a") {
+  const first = open(address);
   read(500);
   first.unmount();
   window.scrollTo(0, 0);
   limit = 40;
-  open();
+  return open(address);
+}
+const show = (page: ReturnType<typeof open>) =>
+  page.rerender(<MemoryRouter initialEntries={["/a"]}><Page /></MemoryRouter>);
+
+it("returns there after a reload, once the page has grown enough", () => {
+  isReady = false;
+  reload();
   scrollEvent(); // At 40, the furthest there is. This must not be remembered.
   grow(300);
   expect(window.scrollY).toBe(300);
@@ -85,11 +102,8 @@ it("returns there after a reload, once the page has grown enough", () => {
 });
 
 it("lets the reader scroll while the page is still growing, and remembers that", () => {
-  const first = open();
-  read(500);
-  first.unmount();
-  limit = 40;
-  const second = open();
+  isReady = false;
+  const second = reload();
   read(10);
   grow(900);
   expect(window.scrollY).toBe(10);
@@ -128,5 +142,60 @@ it("works without a place to remember", () => {
   });
   open();
   read(500);
+  expect(window.scrollY).toBe(500);
+});
+
+it("gives up when everything is there and the page is too short, and never moves it later", () => {
+  isReady = false;
+  const page = reload();
+  isReady = true;
+  show(page);
+  expect(window.scrollY).toBe(40);
+  grow(900);
+  expect(window.scrollY).toBe(40);
+});
+
+it("gives up at once when everything was there from the start", () => {
+  reload();
+  grow(900);
+  expect(window.scrollY).toBe(40);
+});
+
+it("ends when the last diagram is drawn, even if that changes no size", async () => {
+  const first = open();
+  read(500);
+  first.unmount();
+  isReady = false;
+  const page = open();
+  const diagram = page.container.querySelector("p")!;
+  diagram.setAttribute("aria-busy", "true");
+  limit = 40;
+  isReady = true;
+  show(page);
+  expect(resized.size).toBe(1);
+  await act(async () => diagram.setAttribute("aria-busy", "false"));
+  expect(resized.size).toBe(0);
+});
+
+it("opens the closed section around the target also when it returns to a place", () => {
+  reload("/a#heading");
+  expect(document.querySelector("details")!.open).toBe(true);
+});
+
+it("does not let the end of one visit switch on saving for the next", async () => {
+  open();
+  read(500);
+  await press("Next");
+  read(400);
+  await press("Far");
+  isReady = false;
+  limit = 40;
+  // By click(), without a pointer: that would end the first of these arrivals.
+  act(() => screen.getByText("Back").click());
+  act(() => screen.getByText("Back").click());
+  scrollEvent(); // At 40. Must not be remembered.
+  await press("Next");
+  limit = 1000;
+  await press("Back");
   expect(window.scrollY).toBe(500);
 });

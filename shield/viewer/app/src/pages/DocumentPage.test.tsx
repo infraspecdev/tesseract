@@ -33,6 +33,10 @@ beforeEach(() => {
 });
 afterEach(() => void vi.restoreAllMocks());
 
+/** Where the page went, in order. It goes there again when the headings are known. */
+const places = () => scrolled.map((element) => element.textContent)
+  .filter((text, i, all) => text !== all[i - 1]);
+
 const serve = (text: string, format = "md", path = PATH) =>
   fakeFetch(() => ({ path, title: "TRD", kind: "trd", format, text }));
 const missing = () => fakeFetch(() => new Response("{}", { status: 404 }));
@@ -70,16 +74,16 @@ it.each([
   serve(TEXT);
   open(URL + target);
   await title("Doc title");
-  expect(scrolled.map((element) => element.textContent)).toEqual([text]);
+  expect(places()).toEqual([text]);
 });
 
 it("scrolls to the hash after the document loads, and to ?line=N at the nearest block before it", async () => {
   serve(TEXT);
   open(`${URL}?line=4`);
   await title("Doc title");
-  expect(scrolled.map((element) => element.textContent)).toEqual(["Intro"]);
+  expect(places()).toEqual(["Intro"]);
   await userEvent.click(screen.getByRole("link", { name: "Two" }));
-  expect(scrolled.map((element) => element.textContent)).toEqual(["Intro", "Two"]);
+  expect(places()).toEqual(["Intro", "Two"]);
   expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Two" }));
 });
 
