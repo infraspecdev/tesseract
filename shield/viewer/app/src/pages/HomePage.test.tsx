@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import type { Index, ReviewRun } from "../api/types";
 import { makeFeature, makeIndex } from "../test/fakes";
 import { HomePage } from "./HomePage";
@@ -62,4 +62,11 @@ it("explains what to do when there are no features", () => {
 it("shows no start date for a folder without one", () => {
   show(makeIndex({ features: [makeFeature({ started: null })] }));
   expect(screen.queryByText(/Started/)).toBeNull();
+});
+
+it("starts at the top, also when the page before was scrolled", () => {
+  const scrollTo = vi.fn();
+  vi.stubGlobal("scrollTo", scrollTo);
+  render(<MemoryRouter><HomePage index={makeIndex()} /></MemoryRouter>);
+  expect(scrollTo).toHaveBeenCalledWith(0, 0);
 });

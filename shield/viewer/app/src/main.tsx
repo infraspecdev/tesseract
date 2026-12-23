@@ -9,5 +9,7 @@ import "./styles/feature.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { takeOverScrolling } from "./shell/scrollMemory";
 
+takeOverScrolling();
 createRoot(document.querySelector("[data-app]")!).render(<StrictMode><App /></StrictMode>);

@@ -4,6 +4,7 @@ import { featureUrl } from "../shell/FeatureHeader";
 import { formatDate } from "../shell/formatDate";
 import { Progress } from "../shell/Progress";
 import { STEP_TITLES, StepMarker, stepLabel } from "../shell/StepMarker";
+import { useArrive } from "../shell/useArrive";
 
 function reviewCount(feature: Feature, step: Step): string | undefined {
   // The reviews of the code belong to the build step.
@@ -47,6 +48,7 @@ function FeatureRow({ feature }: { feature: Feature }) {
 }
 
 export function HomePage({ index }: { index: Index }) {
+  useArrive();
   return (
     <>
       <title>All features - Shield</title>

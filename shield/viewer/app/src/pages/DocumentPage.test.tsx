@@ -130,7 +130,7 @@ it("starts at the top of the next document", async () => {
   serve(TEXT);
   open();
   await title("Doc title");
-  expect(window.scrollTo).not.toHaveBeenCalled(); // the browser puts a reloaded page back
+  vi.mocked(window.scrollTo).mockClear();
   serve("# Next");
   await userEvent.click(screen.getByRole("link", { name: "Other" }));
   await title("Next");
