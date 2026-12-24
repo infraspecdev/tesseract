@@ -522,7 +522,7 @@ test("a wide diagram fits the text, and opens at full size", async ({ page, view
   await expect(button).toBeFocused();
   expect(await scrollY(page)).toBe(place);
 
-  // With the mouse: the drawing opens it, a link in it and a selection do not.
+  // With the mouse: the drawing opens it, a link in it and a drag do not.
   const words = wide.locator("svg text", { hasText: "Step number 7" }).first();
   const at = (await words.boundingBox())!;
   await page.mouse.move(at.x, at.y + at.height / 2);
@@ -533,7 +533,6 @@ test("a wide diagram fits the text, and opens at full size", async ({ page, view
   await wide.locator("svg a").first().click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => page.context().pages().length).toBe(2);
-  // Other words: a click on selected ones only clears the selection.
   await wide.locator("svg text", { hasText: "Step number 9" }).first().click();
   await expect(dialog).toBeVisible();
   await page.mouse.click(4, 450);

@@ -120,12 +120,19 @@ interface Drawn {
  * another diagram's. */
 function Drawing({ svg, isDark, onClick }: Drawn & { onClick?: (event: MouseEvent) => void }) {
   const host = useRef<HTMLDivElement>(null);
+  const pressedAt = useRef({ x: 0, y: 0 });
   useLayoutEffect(() => {
     const element = host.current!;
     (element.shadowRoot ?? element.attachShadow({ mode: "open" })).replaceChildren(svg);
   }, [svg]);
   // print.css turns a dark drawing light.
-  return <div ref={host} className="drawing" data-dark={isDark || undefined} onClick={onClick} />;
+  return <div ref={host} className="drawing" data-dark={isDark || undefined}
+    onMouseDown={({ clientX: x, clientY: y }) => { pressedAt.current = { x, y }; }}
+    // A drag, such as over words to select them, ends in a click too.
+    onClick={(event) => {
+      const { x, y } = pressedAt.current;
+      if (Math.hypot(event.clientX - x, event.clientY - y) < 5) onClick?.(event);
+    }} />;
 }
 
 /** Whether the box is too narrow for the drawing's own size. */
@@ -213,7 +220,7 @@ export function Mermaid({ source, line }: { source: string; line?: number }) {
   };
   const openFromDrawing = ({ nativeEvent }: MouseEvent) => {
     const isLink = nativeEvent.composedPath().some((one) => one instanceof Element && one.matches("a[href]"));
-    if (!isLink && !window.getSelection()?.toString()) open();
+    if (!isLink) open();
   };
   return (
     <>

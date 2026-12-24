@@ -192,7 +192,7 @@ it("opens from a click on the drawing, and closes from a click beside the dialog
   expect(document.activeElement).toBe(button());
 });
 
-it("does not open from a link in the drawing, or at the end of a selection", async () => {
+it("does not open from a link in the drawing, or at the end of a drag", async () => {
   draw.mockImplementation(async (id) => ({
     svg: svg(id, '<a href="https://example.com/x"><text>link</text></a><rect/>'),
   }));
@@ -202,10 +202,13 @@ it("does not open from a link in the drawing, or at the end of a selection", asy
   clickOn("a text");
   expect(dialog()).toBeNull();
 
-  const selection = vi.spyOn(window, "getSelection").mockReturnValue({ toString: () => "words" } as Selection);
+  // Browsers do not agree on what is selected in a shadow root, so only the drag counts.
+  const press = (clientX: number) =>
+    fireEvent.mouseDown(drawings()[0]!.querySelector("rect")!, { composed: true, clientX });
+  press(40);
   clickOn("rect");
   expect(dialog()).toBeNull();
-  selection.mockRestore();
+  press(2); // A hand is not that steady.
   clickOn("rect");
   expect(dialog()).not.toBeNull();
 });
