@@ -4,7 +4,7 @@ Everything Shield writes lands under `{output_dir}` (default `docs/shield`, conf
 
 ## Finding features: the folders are the index
 
-There is no index file. `shield/scripts/shield_index.py` scans `{output_dir}` and reports each feature's documents, LLDs, review runs and last-updated date. `/backlog` and `/shield render` both use it, so they always match what is on disk.
+There is no index file. `shield/scripts/shield_index.py` scans `{output_dir}` and reports each feature's documents, LLDs, review runs and last-updated date. `/backlog` and `/shield serve` both use it, so they always match what is on disk.
 
 - A folder is a feature when it holds a Shield document or a review run.
 - Older numbered layouts (`plan/{N}-{slug}/`, `plan-review/{N}-{slug}/`) are read in place. No migration is needed.
@@ -12,13 +12,11 @@ There is no index file. `shield/scripts/shield_index.py` scans `{output_dir}` an
 
 Shield 2.32.0 and earlier kept a `manifest.json` here. It is now ignored and can be deleted.
 
-### `index.html`
-
-Top-level dashboard with a card per feature. Local build artifact, gitignored. Built by `/shield render`.
+To read the docs in a browser, run `/shield serve`. It starts a local, read-only viewer (`shield/viewer/`) that updates as files change.
 
 ## Per-feature (one per feature folder)
 
-Each feature lives at `{output_dir}/{feature}/`. Source markdown is committed; rendered HTML lands under `outputs/` (build artifact — gitignored; rebuild locally with `/shield render`).
+Each feature lives at `{output_dir}/{feature}/`. Commit its Markdown and JSON. Shield writes Markdown and JSON only, never HTML. `shield/scripts/check_render_separation.py` checks this in CI.
 
 ### `research.md`
 
@@ -66,9 +64,14 @@ Markdown rendering of `plan.json` for human readers. Generated alongside `plan.j
 - Schema: section slugs + canonical order at [`schema/trd-sections.yaml`](../schema/trd-sections.yaml); validator at [`shield/scripts/validate_trd.py`](../scripts/validate_trd.py).
 - **§10 Milestones is rendered, not hand-written.** Its body is the deterministic output of [`shield/scripts/render_trd_section.py milestones <plan.json>`](../scripts/render_trd_section.py) wrapped between `<!-- BEGIN rendered:milestones … -->` and `<!-- END rendered:milestones -->` markers. `plan.json.milestones[]` is the upstream; §10 is the downstream view. To change a milestone, edit `plan.json` and re-run `/plan` — never hand-edit the rendered region. `validate_trd.py` emits a Critical `milestone_drift` finding if the live region diverges (mirrors `/plan-review` gate 0c stale-anchor severity). Same render seam will fan out to §5 / §7 / §11 in future work.
 
-### `outputs/{prd,plan,trd}.html`
+### `outputs/` (from Shield 2.33.0 and earlier)
 
-Rendered HTML siblings of the source markdown — local build artifact, gitignored. Only `/shield render` builds them; no other command writes HTML. `shield/scripts/check_render_separation.py` enforces this in CI.
+HTML pages that `/shield render` built from the Markdown. No command builds them now. The folder can also hold original HTML documents, moved there by `shield/scripts/migrate_outputs.py`, and git usually ignores it. Only these files are safe to delete:
+
+- HTML files that contain `data-shield-root=`, in `outputs/` and at the top of `{output_dir}`.
+- `manifest.js`, `shield.css`, `shield-nav.js` and `shield-dashboard.js` at the top of `{output_dir}`.
+
+Keep any other HTML, also in `outputs/`. It may be an original document, and the only copy. `/shield serve` shows an original PRD, TRD, plan or architecture document from there when the feature has no Markdown version of it, even if the feature has nothing else. Generated pages are never shown, and a folder with nothing else is not a feature.
 
 ## Reviews
 

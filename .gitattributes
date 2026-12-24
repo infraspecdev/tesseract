@@ -1,0 +1,3 @@
+# The viewer's build is compared byte by byte in CI, so git must not change its line
+# endings. Its diffs are collapsed in pull requests.
+shield/viewer/dist/** -text linguist-generated

@@ -50,14 +50,32 @@ jobs:
             echo "No MCP server code found, skipping"
           fi
 
-  js-tests:
+  viewer:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
-      - name: Run shield template JS unit tests
-        # Pure-logic tests for shield-nav.js (breadcrumb + Features filter) via
-        # Node's built-in runner — zero deps. Mirrors the shield-nav.js pre-commit hook.
-        run: node --test "shield/templates/**/*.test.js"
+          node-version-file: shield/viewer/app/.nvmrc
+      - name: Install the app's packages
+        run: npm ci
+        working-directory: shield/viewer/app
+      - name: Run app tests
+        run: npm test
+        working-directory: shield/viewer/app
+      - name: Check that the committed build is current
+        # Users have no Node, so the build is committed. Rebuilds it and compares.
+        run: bash scripts/check-dist.sh
+        working-directory: shield/viewer/app
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+        working-directory: shield/viewer/app
+      - name: Run browser tests on the committed build
+        run: npx playwright test
+        working-directory: shield/viewer/app
+      - name: Run server tests
+        run: uv run --no-project --python ">=3.11" --with pytest pytest -q
+        working-directory: shield/viewer/server

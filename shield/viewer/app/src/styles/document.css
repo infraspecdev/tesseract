@@ -1,0 +1,439 @@
+/* A document, beside its contents */
+
+.document {
+  display: flex;
+  gap: 48px;
+}
+
+.document article {
+  flex: 0 1 var(--text-width);
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+.document article.full-width {
+  flex-grow: 1;
+  max-width: none;
+}
+
+.document iframe {
+  display: block;
+  width: 100%;
+  height: calc(100vh - 160px);
+  min-height: 480px;
+  border: 1px solid var(--outline);
+  /* HTML files are mostly written for a white page. */
+  background: Canvas;
+  color-scheme: light;
+}
+
+.contents {
+  position: sticky;
+  top: 24px;
+  flex: 0 0 240px;
+  align-self: flex-start;
+  max-height: calc(100vh - 48px);
+  overflow-y: auto;
+}
+
+.contents ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.contents a {
+  display: block;
+  padding: 5px 0 5px 12px;
+  color: var(--muted);
+  font-size: 15px;
+  line-height: 21px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.contents .inner a {
+  padding-left: 28px;
+}
+
+.contents a:hover {
+  text-decoration: underline;
+}
+
+.contents a:focus-visible {
+  outline-offset: -3px;
+}
+
+.contents a[aria-current] {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+/* Text */
+
+article h1,
+article h2,
+article h3,
+article h4,
+article [data-line] {
+  scroll-margin-top: 24px;
+}
+
+/* A heading that a link leads to gets the focus, but it is not a control. */
+article [tabindex="-1"]:focus-visible {
+  outline: none;
+}
+
+article h2 {
+  margin: 40px 0 16px;
+  letter-spacing: -0.01em;
+}
+
+article h1 + h2 {
+  margin-top: 0;
+}
+
+article h3 {
+  margin: 32px 0 12px;
+  font-size: 21px;
+  line-height: 28px;
+}
+
+article h4,
+article h5,
+article h6 {
+  margin: 24px 0 8px;
+  font-size: 17px;
+  line-height: 27px;
+}
+
+article ul,
+article ol {
+  margin: 0 0 28px;
+  padding-left: 24px;
+}
+
+article li {
+  margin: 0 0 12px;
+  padding-left: 4px;
+}
+
+article li > ul,
+article li > ol {
+  margin: 12px 0 0;
+}
+
+article li > p {
+  margin-bottom: 8px;
+}
+
+article .task-list-item {
+  list-style: none;
+}
+
+article .task-list-item input {
+  width: 16px;
+  height: 16px;
+  margin: 0 8px 0 -24px;
+  vertical-align: -2px;
+}
+
+article blockquote {
+  margin: 0 0 16px;
+  padding-left: 16px;
+  border-left: 3px solid var(--line);
+  color: var(--muted);
+}
+
+article hr {
+  margin: 32px 0;
+  border: 0;
+  border-top: 1px solid var(--line);
+}
+
+article img {
+  max-width: 100%;
+  height: auto;
+}
+
+article summary {
+  min-height: 32px;
+  cursor: pointer;
+}
+
+article details {
+  margin: 0 0 16px;
+}
+
+article pre {
+  margin: 0 0 24px;
+  padding: 16px;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--chrome);
+  font: 15px/23px var(--mono);
+}
+
+article pre code {
+  font-size: inherit;
+}
+
+article .scroll-box {
+  margin-bottom: 18px;
+}
+
+article table {
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+article th,
+article td {
+  min-width: 88px;
+  padding: 11px 16px 11px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: normal;
+  text-align: left;
+  vertical-align: top;
+}
+
+article th {
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* Read out by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Diagrams */
+
+.diagram {
+  padding-block: 24px;
+  /* Whatever styles a diagram carries, it cannot draw outside its box. */
+  contain: paint;
+}
+
+.diagram-error > p {
+  margin-bottom: 8px;
+  color: var(--attention);
+}
+
+.diagram-workspace {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--text-width);
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+
+@media (min-width: 1100px) {
+  .contents .menu-button {
+    display: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .document {
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .document article {
+    width: 100%;
+    max-width: var(--text-width);
+  }
+
+  .contents {
+    position: static;
+    flex: none;
+    max-height: none;
+  }
+
+  .contents .menu-button {
+    display: block;
+  }
+
+  .contents ul:not(.open) {
+    display: none;
+  }
+
+  .contents ul.open {
+    margin-top: 8px;
+  }
+
+  .contents a {
+    padding-block: 11px;
+  }
+}
+
+/* A review document, with the feature's runs beside it */
+
+.review-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 40px 56px;
+}
+
+.review-document {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: var(--text-width);
+}
+
+.review-runs {
+  flex: 0 0 240px;
+  /* First for the keyboard and on a narrow screen, on the right on a wide one. */
+  order: 1;
+  overflow-wrap: anywhere;
+}
+
+.run-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+.review-runs h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.review-runs ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-runs .run {
+  display: block;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+/* A run with nothing to open is not a link. */
+.review-runs span.run {
+  color: var(--muted);
+}
+
+.run-name,
+.run-verdict {
+  display: block;
+}
+
+.run-name {
+  font-weight: 700;
+}
+
+.run-verdict {
+  font-size: 15px;
+  line-height: 22px;
+}
+
+.review-runs .run[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+}
+
+.review-runs .run-files {
+  padding: 4px 0 8px;
+}
+
+.run-files a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 4px 14px;
+  border-radius: var(--radius);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.run-files a[aria-current] {
+  font-weight: 700;
+}
+
+.review-runs a:hover {
+  text-decoration: underline;
+}
+
+/* The runs take the room of the contents, which go behind their button. */
+.review-layout .document {
+  flex-direction: column;
+  gap: 24px;
+}
+
+.review-layout .contents {
+  position: static;
+  flex: none;
+  max-height: none;
+}
+
+.review-layout .contents .menu-button {
+  display: block;
+}
+
+.review-layout .contents ul:not(.open) {
+  display: none;
+}
+
+.review-layout .document article {
+  flex: none;
+  width: 100%;
+}
+
+@media (min-width: 1100px) {
+  .review-runs > .menu-button {
+    display: none;
+  }
+}
+
+@media (max-width: 1099px) {
+  .review-layout {
+    flex-direction: column;
+    align-items: stretch;
+    /* A wrapping column is as wide as its widest content, wider than the screen. */
+    flex-wrap: nowrap;
+    gap: 24px;
+  }
+
+  .review-document {
+    flex: none;
+  }
+
+  .review-runs {
+    flex: none;
+    order: 0;
+  }
+
+  .review-runs > .menu-button {
+    display: block;
+  }
+
+  .run-groups:not(.open) {
+    display: none;
+  }
+
+  .run-groups.open {
+    margin-top: 8px;
+  }
+
+  .run-files a {
+    min-height: 44px;
+  }
+}

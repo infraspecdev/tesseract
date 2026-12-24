@@ -1,0 +1,417 @@
+/* Elements */
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 400 17px/27px var(--sans);
+}
+
+h1 {
+  margin: 0 0 32px;
+  font-size: 34px;
+  line-height: 40px;
+  letter-spacing: -0.015em;
+  overflow-wrap: anywhere;
+}
+
+h2 {
+  margin: 40px 0 12px;
+  font-size: 27px;
+  line-height: 34px;
+  overflow-wrap: anywhere;
+}
+
+p {
+  max-width: var(--text-width);
+  margin: 0 0 16px;
+}
+
+a {
+  color: var(--accent);
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.92em;
+}
+
+button,
+input {
+  color: inherit;
+  font: inherit;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.note {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 18px;
+}
+
+/* Shell */
+
+.shell {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+}
+
+main {
+  min-width: 0;
+  padding: 40px 48px 64px;
+}
+
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  height: 100vh;
+  padding: 24px 12px;
+  overflow-y: auto;
+  background: var(--chrome);
+}
+
+.sidebar-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+}
+
+.brand {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.menu-button {
+  display: none;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: 15px;
+}
+
+.menu {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.menu form {
+  padding: 0 4px;
+}
+
+.menu input {
+  width: 100%;
+  height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: 15px;
+}
+
+.menu input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+.menu ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.menu-heading {
+  margin: 0;
+  padding: 0 12px 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.menu a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: var(--radius);
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.menu a:hover {
+  text-decoration: underline;
+}
+
+.menu a[aria-current] {
+  background: var(--tint);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.live-line {
+  margin: auto 0 0;
+  padding: 0 12px;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+
+/* Stays in view, however far down a long document the reader is. */
+.not-live {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+}
+
+.not-live p {
+  max-width: none;
+  margin: 0 0 24px;
+  padding: 10px 16px;
+  border: 1px solid var(--attention);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--attention);
+  font-size: 15px;
+  line-height: 22px;
+}
+
+/* Step line */
+
+.step-marker {
+  display: block;
+  width: 24px;
+  height: 24px;
+}
+
+.marker-full {
+  fill: var(--accent);
+}
+
+.marker-ring {
+  fill: var(--ground);
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.marker-empty {
+  fill: var(--ground);
+  stroke: var(--outline);
+  stroke-width: 2;
+}
+
+.marker-blocked {
+  fill: var(--attention);
+}
+
+.marker-unknown {
+  fill: var(--ground);
+  stroke: var(--outline);
+  stroke-width: 2;
+  stroke-dasharray: 4 3.85;
+}
+
+.marker-tick {
+  fill: none;
+  stroke: var(--ground);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.progress {
+  height: 6px;
+  margin: 6px 0;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--line);
+}
+
+.progress > div {
+  height: 100%;
+  background: var(--accent);
+}
+
+/* Home page */
+
+/* The padding leaves room for the focus outline of a link at the edge. */
+.scroll-box {
+  margin: -6px;
+  padding: 6px;
+  overflow-x: auto;
+}
+
+.features {
+  width: 100%;
+  min-width: 860px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.features th,
+.features td {
+  padding: 18px 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 400;
+  text-align: left;
+  vertical-align: top;
+}
+
+.features thead th {
+  width: 30%;
+  padding: 0 0 12px;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.features tbody th {
+  padding-right: 16px;
+  overflow-wrap: anywhere;
+}
+
+.features tbody th a {
+  color: var(--ink);
+  font-size: 19px;
+  font-weight: 600;
+}
+
+.started {
+  color: var(--muted);
+  font-size: 15px;
+}
+
+.features .step {
+  position: relative;
+  width: 10.5%;
+  text-align: center;
+}
+
+.features .step .step-marker {
+  position: relative;
+  margin: 0 auto 6px;
+}
+
+/* The line that joins the markers, from the first one's centre to the last one's. */
+.features td.step::before {
+  position: absolute;
+  top: 29px;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: var(--line);
+  content: "";
+}
+
+.features td.step:nth-child(2)::before {
+  left: 50%;
+}
+
+.features td.step:nth-child(6)::before {
+  right: 50%;
+}
+
+.features .stories {
+  width: 17.5%;
+  padding-left: 24px;
+  font-size: 16px;
+}
+
+.features thead .stories {
+  font-size: 15px;
+}
+
+/* Narrow screens */
+
+@media (max-width: 799px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  main {
+    padding: 24px 16px 48px;
+  }
+
+  .sidebar {
+    position: static;
+    height: auto;
+    padding: 12px 4px;
+  }
+
+  .menu-button {
+    display: block;
+  }
+
+  .menu:not(.open) {
+    display: none;
+  }
+
+  .menu a {
+    min-height: 44px;
+  }
+}
+
+/* Design docs and search */
+
+.listing {
+  max-width: 960px;
+}
+
+.results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.results li {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+
+.results a {
+  margin-right: 16px;
+  font-weight: 600;
+}
+
+.results p {
+  margin: 2px 0 0;
+}
+
+.results .more {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 15px;
+  font-weight: 400;
+}
+
+mark {
+  background: var(--tint);
+  color: inherit;
+  font-weight: 700;
+}

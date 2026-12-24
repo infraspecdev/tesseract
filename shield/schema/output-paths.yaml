@@ -1,6 +1,5 @@
-# NOTE: All `*_html` entries below are LOCAL BUILD ARTIFACTS — gitignored and
-# built only by /shield render (scripts/render-output.sh). The
-# committed source of truth is the corresponding Markdown (+ JSON sidecars).
+# Every path below is a Markdown or JSON source file, or its folder. Shield builds
+# no HTML: /shield serve shows these files in the browser.
 # shield/schema/output-paths.yaml
 # Plugin-owned contract. Consumers should NOT edit.
 # See docs/superpowers/specs/2026-05-22-shield-output-structure-design.md §5.
@@ -15,10 +14,6 @@ variables:
   component:    "Per-LLD component identifier (kebab-case, e.g. 'user-service', 'vpc-module'); multi-instance over lld_components[]"
 
 paths:
-  # Top-level
-  global_outputs_dir: "{output_dir}/outputs"
-  global_index_html:  "{global_outputs_dir}/index.html"
-
   # Per-feature
   feature_dir:        "{output_dir}/{feature}"
   research:           "{feature_dir}/research.md"
@@ -33,14 +28,7 @@ paths:
   lld_draft_md:       "{feature_dir}/lld-{component}.md"     # Path B draft (one per lld_components[] entry) — written by /plan; promoted by /implement step 5h
   lld_canonical_md:   "docs/lld/{component}.md"              # canonical LLD — written by /lld (Path A) or promoted from drafts by /implement (Path B). NOT under {output_dir}; docs/lld/ is project-level.
 
-  # Per-feature rendered
-  feature_outputs:    "{feature_dir}/outputs"
-  prd_html:           "{feature_outputs}/prd.html"
-  plan_html:          "{feature_outputs}/plan.html"
-  plan_trd_html:      "{feature_outputs}/trd.html"
-  plan_arch_html:     "{feature_outputs}/plan-architecture.html"  # deprecated — superseded by plan_trd_html
-
-  # Reviews (source)
+  # Reviews
   review_dir:           "{feature_dir}/reviews/{review_type}/{date}{_counter}"
   review_summary:       "{review_dir}/summary.md"
   review_enhanced:      "{review_dir}/enhanced-{review_type}.md"
@@ -50,25 +38,15 @@ paths:
   # Note: reviews/.../changes.md is an applied-fixes run-history log; it is a
   # side-artifact, not a registry-tracked deliverable. See /review command body.
 
-  # Reviews (rendered)
-  review_outputs_dir:    "{feature_outputs}/reviews/{review_type}/{date}{_counter}"
-  review_summary_html:   "{review_outputs_dir}/summary.html"
-  review_enhanced_html:  "{review_outputs_dir}/enhanced-{review_type}.html"
-  review_detailed_html:  "{review_outputs_dir}/detailed/{agent}.html"
-
 # Registry entries that are intentionally not declared in any command/skill/agent
 # `outputs:` block — they're parent directories (used inside other path templates)
-# or cross-feature globals computed by /shield render rather than
-# written by a single command. Listing them here is what tells the lint coverage
-# check to skip them. Add an entry here when a registry path is genuinely
-# derived/parent-only; otherwise wire it into the owning command's `outputs:`.
+# or files that live outside a feature folder. Listing them here is what tells the
+# lint coverage check to skip them. Add an entry here when a registry path is
+# genuinely derived/parent-only; otherwise wire it into the owning command's
+# `outputs:`.
 derived:
   - feature_dir         # parent dir, composed from output_dir + feature
-  - feature_outputs     # parent dir for per-feature rendered HTML
   - review_dir          # parent dir for review runs
-  - review_outputs_dir  # parent dir for rendered review HTML
-  - global_outputs_dir  # top-level rendered output dir
-  - global_index_html   # top-level dashboard, built by /shield render
   - lld_canonical_md    # canonical LLDs live outside output_dir (project-level docs/lld/); written by /lld + /implement, multi-instance over {component}
 
 # Deprecated keys — declared above with `deprecated:` comment markers.
@@ -77,4 +55,3 @@ derived:
 # the deprecation window closes (target: shield 3.0 or a follow-up PR).
 deprecated:
   - plan_arch_md        # superseded by plan_trd_md (shield 2.20 cutover)
-  - plan_arch_html      # superseded by plan_trd_html (shield 2.20 cutover)

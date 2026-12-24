@@ -1,0 +1,52 @@
+[
+  {
+    "level": 1,
+    "text": "Plain title",
+    "id": "plain-title"
+  },
+  {
+    "level": 2,
+    "text": "§7 High-Level Design {#high-level-design}",
+    "id": "7-high-level-design-high-level-design"
+  },
+  {
+    "level": 2,
+    "text": "Repeat",
+    "id": "repeat"
+  },
+  {
+    "level": 3,
+    "text": "Repeat",
+    "id": "repeat-1"
+  },
+  {
+    "level": 2,
+    "text": "code and emphasis",
+    "id": "code-and-emphasis"
+  },
+  {
+    "level": 2,
+    "text": "A & B / C",
+    "id": "a--b--c"
+  },
+  {
+    "level": 3,
+    "text": "Résumé 日本語",
+    "id": "résumé-日本語"
+  },
+  {
+    "level": 2,
+    "text": "???",
+    "id": null
+  },
+  {
+    "level": 4,
+    "text": "snake_case-name",
+    "id": "snake_case-name"
+  },
+  {
+    "level": 2,
+    "text": "Trailing comment ",
+    "id": "trailing-comment-"
+  }
+]

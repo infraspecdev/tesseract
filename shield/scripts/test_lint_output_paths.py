@@ -114,10 +114,10 @@ def test_validate_coverage_derived_entry_is_exempt() -> None:
     registry = {
         "paths": {
             "plan_md": "...",
-            "global_index_html": "...",
-            "review_outputs_dir": "...",
+            "feature_dir": "...",
+            "review_dir": "...",
         },
-        "derived": ["global_index_html", "review_outputs_dir"],
+        "derived": ["feature_dir", "review_dir"],
     }
     referenced = {"plan_md"}
     assert validate_coverage(registry, referenced) == []

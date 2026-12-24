@@ -102,7 +102,7 @@ Numbered run subfolders (`plan/{N}-{slug}/`) are gone — each plan is a single 
     job at milestone close.
 14. **You MUST produce all three tracked artifacts (`{plan_json}`, `{plan_md}`, `{plan_trd_md}`) plus any feature-folder LLD drafts emitted by step 13.** No exceptions.
 15. Verify the sidecar JSON contains at least 1 epic with stories, each with acceptance criteria and (when a TRD exists) at least one `design_refs[]` entry.
-16. Tell the user: "To view it in a browser, run `/shield render`." Then offer next steps:
+16. Tell the user: "To view it in a browser, run `/shield serve`." Then offer next steps:
     - `/plan-review` — run multi-agent review on the plan
     - `/pm-sync` — sync stories to project management tool
 

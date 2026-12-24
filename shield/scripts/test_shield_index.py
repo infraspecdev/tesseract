@@ -3,9 +3,12 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+import pytest
 
 SCRIPT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SCRIPT_DIR))
@@ -86,8 +89,41 @@ def test_rendered_html_is_not_listed_beside_its_markdown(tmp_path):
 
 def test_non_features_are_skipped(tmp_path):
     (tmp_path / "empty").mkdir()
-    tree(tmp_path, "leftover/outputs/plan.html", "outputs/index.html", ".hidden/prd.md", "notes.md")
+    tree(tmp_path, "outputs/plan.html", ".hidden/prd.md", "notes.md")
     assert scan(tmp_path)["features"] == []
+
+
+GENERATED = '<html><body data-shield-root="../../">old</body></html>'
+
+
+def test_original_html_in_outputs_makes_a_feature(tmp_path):
+    # scripts/migrate_outputs.py leaves a feature like this if HTML was all it had.
+    tree(tmp_path, "f/outputs/plan.html", "f/outputs/prd.html")
+    (tmp_path / "f/outputs/prd.html").write_text(GENERATED)
+    os.utime(tmp_path / "f/outputs/plan.html", (1_700_000_000, 1_700_000_000))
+
+    f = feat(tmp_path)
+
+    assert f["documents"] == [{"kind": "plan", "path": "f/outputs/plan.html", "format": "html"}]
+    assert not any(f["artifacts"].values())
+    assert f["updated"] == "2023-11-14T22:13:20+00:00"
+
+
+def test_generated_pages_alone_do_not_make_a_feature(tmp_path):
+    # outputs/ is gitignored, so pages built on another branch survive a switch.
+    tree(tmp_path, "f/outputs/plan.html", "f/outputs/trd.html", "f/outputs/other.html", "f/note.txt")
+    for name in ("plan", "trd"):
+        (tmp_path / f"f/outputs/{name}.html").write_text(GENERATED)
+    assert scan(tmp_path)["features"] == []
+
+
+def test_feature_left_by_migrate_outputs_is_listed(tmp_path):
+    from migrate_outputs import apply_moves, plan_moves
+    tree(tmp_path, "f/plan/1-a/plan.html", "f/plan/1-a/architecture.html")
+    moves, _ = plan_moves(tmp_path / "f")
+    apply_moves(moves)
+    assert [(d["kind"], d["path"]) for d in feat(tmp_path)["documents"]] == [
+        ("plan", "f/outputs/plan.html"), ("architecture", "f/outputs/plan-architecture.html")]
 
 
 def test_missing_output_dir_is_empty(tmp_path):
@@ -130,3 +166,103 @@ def test_leftover_rendered_html_is_not_a_document(tmp_path):
     tree(tmp_path, "f/research.md", "f/outputs/plan.html")
     (tmp_path / "f/outputs/plan.html").write_text('<html><body data-shield-root="../../">old</body></html>')
     assert [d["kind"] for d in feat(tmp_path)["documents"]] == ["research"]
+
+
+cannot_lock = pytest.mark.skipif(os.geteuid() == 0, reason="root can read anything")
+
+
+@pytest.fixture
+def lock():
+    """Take permissions away, and give them back afterwards."""
+    locked = []
+
+    def change(path: Path, mode: int = 0) -> None:
+        locked.append((path, path.stat().st_mode))
+        path.chmod(mode)
+
+    yield change
+    for path, mode in reversed(locked):
+        path.chmod(mode)
+
+
+# 0o400 lists the names in a folder but not what they are.
+@cannot_lock
+@pytest.mark.parametrize("mode", [0, 0o400])
+@pytest.mark.parametrize("folder", ["a", "a/reviews", "a/reviews/code", "a/reviews/code/2026-01-01",
+                                    "a/prd", "a/prd/1-x", "a/outputs", "a/notes"])
+def test_unreadable_folder_hides_only_what_is_in_it(tmp_path, lock, folder, mode):
+    tree(tmp_path, "a/trd.md", "a/reviews/code/2026-01-01/summary.md", "a/prd/1-x/prd.md",
+         "a/outputs/plan.html", "a/notes/n.md", "b/prd.md")
+    lock(tmp_path / folder, mode)
+
+    names = [f["name"] for f in scan(tmp_path)["features"]]
+
+    assert names == (["b"] if folder == "a" else ["a", "b"])
+
+
+@cannot_lock
+def test_unreadable_files_do_not_stop_the_scan(tmp_path, lock):
+    tree(tmp_path, "a/trd.md", "a/outputs/plan.html", "b/prd.md")
+    lock(tmp_path / "a/trd.md")
+    lock(tmp_path / "a/outputs/plan.html")  # it may be one Shield built, so it is left out
+
+    a, b = scan(tmp_path)["features"]
+
+    assert [d["kind"] for d in a["documents"]] == ["trd"]
+    assert b["name"] == "b"
+
+
+@cannot_lock
+def test_unreadable_docs_folder_has_no_features(tmp_path, lock):
+    tree(tmp_path, "docs/a/prd.md")
+    lock(tmp_path / "docs")
+    assert scan(tmp_path / "docs")["features"] == []
+
+
+def _delete_when(monkeypatch, name, wanted, victim):
+    """Delete victim just before os.<name> is first called for wanted."""
+    real = getattr(os, name)
+    waiting = [victim]
+
+    def call(path, *args, **kwargs):
+        if waiting and Path(path) == wanted:
+            found = waiting.pop()
+            shutil.rmtree(found) if found.is_dir() else found.unlink()
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, name, call)
+
+
+@pytest.mark.parametrize("look", [1, 2])
+def test_file_deleted_between_listing_and_stat_is_left_out(tmp_path, monkeypatch, look):
+    """Whether it goes before the first look at it, or between that and the next."""
+    tree(tmp_path, "a/prd.md", "a/notes.md", "b/prd.md")
+    notes, looks, real = tmp_path / "a/notes.md", [], os.stat
+
+    def stat(path, *args, **kwargs):
+        if path in (notes, str(notes)):
+            looks.append(path)
+            if len(looks) == look:
+                notes.unlink()
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "stat", stat)
+
+    assert [f["name"] for f in scan(tmp_path)["features"]] == ["a", "b"]
+    assert looks
+
+
+def test_folder_deleted_before_it_is_listed_is_left_out(tmp_path, monkeypatch):
+    tree(tmp_path, "a/reviews/code/2026-01-01/summary.md", "a/prd.md", "b/prd.md")
+    _delete_when(monkeypatch, "listdir", tmp_path / "a/reviews/code", tmp_path / "a/reviews")
+
+    a, b = scan(tmp_path)["features"]
+
+    assert a["reviews"]["code"]["count"] == 0
+
+
+def test_feature_deleted_during_the_scan_is_left_out(tmp_path, monkeypatch):
+    tree(tmp_path, "a/prd.md", "b/prd.md")
+    _delete_when(monkeypatch, "walk", tmp_path / "a", tmp_path / "a")
+
+    assert [f["name"] for f in scan(tmp_path)["features"]] == ["b"]

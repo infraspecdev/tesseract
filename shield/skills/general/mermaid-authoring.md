@@ -3,7 +3,7 @@
 Shared rules for any Shield skill that emits a Mermaid diagram (LLDs, TRDs,
 PRDs, architecture diagrams). Diagrams are validated by
 `shield/scripts/validate_mermaid.py` against `mermaid@10` (the version
-`/shield render` uses). Following these rules avoids the
+`/shield serve` uses). Following these rules avoids the
 failures that validator catches.
 
 ## Hard rules (these break parsing)

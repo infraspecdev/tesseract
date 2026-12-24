@@ -1,0 +1,200 @@
+/* Printing: only the document, across the whole page, in the light colours. tokens.css
+ * keeps the dark colours to the screen. */
+
+@page {
+  margin: 14mm;
+}
+
+@media print {
+  :root {
+    color-scheme: light;
+  }
+
+  body {
+    font-size: 15px;
+    line-height: 23px;
+  }
+
+  .sidebar,
+  .menu-button,
+  .feature-nav,
+  .plan-tabs,
+  .plan-file,
+  .contents,
+  .review-runs,
+  .not-live {
+    display: none !important;
+  }
+
+  /* Without the columns that the hidden parts were in. */
+  .shell,
+  .document,
+  .review-layout .document,
+  .review-layout {
+    display: block;
+  }
+
+  main {
+    padding: 0;
+  }
+
+  p,
+  main .document article,
+  .review-document,
+  .listing,
+  .plan {
+    width: auto;
+    max-width: none;
+  }
+
+  /* Text */
+
+  h1,
+  article h1 {
+    margin: 0 0 16px;
+    font-size: 27px;
+    line-height: 32px;
+  }
+
+  h2,
+  article h2,
+  main section > h2 {
+    margin: 20px 0 8px;
+    font-size: 21px;
+    line-height: 27px;
+  }
+
+  article h3 {
+    margin: 14px 0 6px;
+    font-size: 17px;
+    line-height: 23px;
+  }
+
+  article h4,
+  article h5,
+  article h6 {
+    margin: 12px 0 4px;
+    font-size: 15px;
+    line-height: 23px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6,
+  summary,
+  .milestone-head {
+    break-after: avoid;
+    break-inside: avoid;
+  }
+
+  p {
+    margin-bottom: 8px;
+  }
+
+  article ul,
+  article ol {
+    margin-bottom: 10px;
+  }
+
+  article li {
+    margin-bottom: 3px;
+  }
+
+  article li > ul,
+  article li > ol {
+    margin-top: 3px;
+  }
+
+  article hr {
+    margin: 14px 0;
+  }
+
+  article img {
+    max-height: 230mm;
+    break-inside: avoid;
+  }
+
+  /* Wide things wrap or shrink: paper does not scroll. */
+
+  .scroll-box,
+  article .scroll-box {
+    margin: 0 0 10px;
+    padding: 0;
+    overflow: visible;
+  }
+
+  article pre {
+    margin-bottom: 10px;
+    padding: 8px 10px;
+    overflow: visible;
+    font-size: 12.5px;
+    line-height: 17px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  article table {
+    font-size: 13px;
+    line-height: 18px;
+  }
+
+  article th,
+  article td {
+    min-width: 0;
+    padding: 4px 8px 4px 0;
+    font-size: inherit;
+    overflow-wrap: anywhere;
+  }
+
+  tr,
+  .rows li {
+    break-inside: avoid;
+  }
+
+  .features {
+    min-width: 0;
+  }
+
+  /* Diagrams, whole and on one page. */
+
+  .diagram {
+    padding-block: 8px;
+    overflow: visible;
+    break-inside: avoid;
+  }
+
+  .drawing::part(drawing) {
+    max-width: 100%;
+    max-height: 230mm;
+    height: auto;
+  }
+
+  /* Drawn in the dark theme: turned light, without waiting to be drawn again. */
+  .drawing[data-dark] {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
+  /* Plan */
+
+  .feature-header {
+    margin-bottom: 16px;
+    padding-bottom: 8px;
+    gap: 0;
+  }
+
+  .milestone {
+    margin-bottom: 20px;
+  }
+
+  .story summary {
+    min-height: 0;
+    padding-block: 5px;
+  }
+
+  .story-chevron {
+    display: none;
+  }
+}

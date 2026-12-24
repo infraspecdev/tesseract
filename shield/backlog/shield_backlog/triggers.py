@@ -20,7 +20,7 @@ from shield_backlog.store import (
     remove,
 )
 
-# shield_index is a plain script module shared with the renderer.
+# shield_index is a plain script module shared with the viewer.
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))
 from shield_index import scan  # noqa: E402
 

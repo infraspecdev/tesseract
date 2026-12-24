@@ -196,7 +196,7 @@ What next?
 2. **Skip** — keep `{review_enhanced}` in `{review_dir}`; do nothing else
 ```
 
-When the source PRD came from Notion, also offer: **Notion version** — write `enhanced-prd.notion.md` in Notion-flavored Markdown. Never offer HTML, even for an HTML source; `/shield render` builds HTML.
+When the source PRD came from Notion, also offer: **Notion version** — write `enhanced-prd.notion.md` in Notion-flavored Markdown. Never offer HTML, even for an HTML source; `/shield serve` shows the Markdown in a browser.
 
 User picks; Shield executes.
 

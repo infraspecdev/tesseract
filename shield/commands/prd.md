@@ -60,5 +60,5 @@ Full behavior in `shield/skills/general/prd-docs/SKILL.md`.
 
 - `/prd-review` — multi-persona gap review on this PRD
 - `/plan` — generate technical breakdown from this PRD
-- `/shield render` — view the PRD in a browser, with a table of contents and drawn diagrams
+- `/shield serve` — view the PRD in a browser, with a table of contents and drawn diagrams
 - `/research` — capture product+tech context before authoring
