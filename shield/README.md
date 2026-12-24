@@ -41,6 +41,7 @@ Claude starts a local viewer and gives you the address to open. The first start 
 
 - **One place for each feature:** its research, PRD, TRD, plan and stories, component designs and reviews.
 - **Search:** press Cmd+K or Ctrl+K to search all Markdown documents.
+- **Diagrams that fit:** a wide one shrinks to the page. Choose **View full size** to see the details.
 - **Private and read-only:** it listens only on your machine and never changes your files.
 
 You don't need Node. To stop the viewer, ask Claude, or exit the session that started it.
