@@ -95,3 +95,40 @@ export function useFakeTheme(dark = false) {
     act(() => listeners.forEach((listener) => listener()));
   };
 }
+
+/** Stands in for the layout, which jsdom does not have: every element is this wide.
+ * Returns how to change that, as resizing the window does. */
+export function useFakeWidth(width: number) {
+  const observers = new Set<() => void>();
+  vi.stubGlobal("ResizeObserver", class {
+    constructor(private onResize: () => void) {}
+    observe() {
+      observers.add(this.onResize);
+    }
+    disconnect() {
+      observers.delete(this.onResize);
+    }
+  });
+  Element.prototype.getBoundingClientRect = () => new DOMRect(0, 0, width, 100);
+  return (nowWidth: number) => {
+    width = nowWidth;
+    act(() => observers.forEach((onResize) => onResize()));
+  };
+}
+
+/** Stands in for the parts of a modal dialog that jsdom does not have. */
+export function useFakeDialog() {
+  let before: Element | null = null;
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement) {
+      before = document.activeElement;
+      this.open = true;
+      this.querySelector("button")!.focus();
+    },
+    close(this: HTMLDialogElement) {
+      this.open = false;
+      (before as HTMLElement | null)?.focus();
+      this.dispatchEvent(new Event("close"));
+    },
+  });
+}
