@@ -1,27 +1,93 @@
 # Shield
 
-Unified SDLC plugin for Claude Code — research, planning, PM integration, implementation, and continuous review with multi-domain support and specialist agents.
+Unified SDLC plugin for Claude Code: research, planning, PM integration, implementation, and continuous review, with multi-domain support and specialist agents.
+
+![The Shield viewer. It lists each feature with its research, PRD, TRD, plan and build steps, and how many stories are finished.](docs/images/viewer.png)
+
+*`/shield serve` shows every feature and how far along it is.*
 
 ## Installation
 
+Shield needs [`uv`](https://docs.astral.sh/uv/) for its Python helpers and the docs viewer. `/shield init` checks for it and offers to install it.
+
 ```bash
+/plugin marketplace add infraspecdev/tesseract
 /plugin install shield@tesseract
 /shield init
 ```
 
+## How it works
+
+```
+/research → /prd → /plan → /plan-review → /pm-sync → /implement → /review
+```
+
+- **Every step works on its own.** Start anywhere, and skip what you don't need.
+- **Each feature gets one folder** in `docs/shield/`. You can change the location with `output_dir` in `.shield.json`.
+- **Shield writes Markdown and JSON only.** Commit them with your code. [`docs/artifacts.md`](docs/artifacts.md) explains each file.
+
+## Browse your docs
+
+```bash
+/shield serve            # the project's docs
+/shield serve <folder>   # docs in another folder
+```
+
+Claude starts a local viewer and gives you the address to open. The first start may take longer, because `uv` may download Python.
+
+- **One place for each feature:** its research, PRD, TRD, plan and stories, component designs and reviews.
+- **Live updates:** an open page changes when its file changes.
+- **Search:** press Cmd+K or Ctrl+K to search all Markdown documents.
+- **Private and read-only:** it listens only on your machine and never changes your files.
+
+You don't need Node. To stop the viewer, ask Claude, or exit the session that started it.
+
+`/shield serve` replaces the HTML pages that Shield 2.33.0 and earlier built. Before you delete old HTML files, read the upgrade notes for 2.34.0 in the [changelog](CHANGELOG.md): some may be original documents.
+
 ## Commands
+
+### Set up and browse
 
 | Command | Description |
 |---|---|
-| `/shield init` | Initialise `.shield.json` for a new project |
-| `/shield research` | Capture product + tech context for a new feature |
-| `/shield prd` | Author a new PRD |
-| `/shield plan` | Generate architecture / ADR docs and an execution plan |
-| `/shield implement` | Start TDD-based feature implementation with progress tracking |
-| `/shield review` | Run comprehensive code review |
-| `/shield review-ai` | Review LLM agent code for prompt injection, tool permissions and agent architecture |
-| `/shield pm-sync` | Sync plan stories to your PM tool |
+| `/shield init` | Set up Shield for a new project |
+| `/shield init-devcontainer` | Scaffold a `.devcontainer/` to run `/implement` in isolation |
+| `/shield migrate` | Move from the older plugins (`infra-review`, `clickup-sprint-planner`, `dev-workflow`) |
 | `/shield serve` | Open the project's Shield docs in a local, read-only viewer |
+
+### Plan
+
+| Command | Description |
+|---|---|
+| `/research` | Capture product and technical context for a new feature |
+| `/prd` | Author a new PRD |
+| `/prd-review` | Review a PRD against a 13-dimension rubric |
+| `/plan` | Generate a TRD and an execution plan with stories |
+| `/plan-review` | Run a scored, multi-agent plan review |
+| `/lld` | Generate or update a Low-Level Design document for a component |
+| `/backlog` | Capture, view, promote and remove backlog entries |
+
+### Track and build
+
+| Command | Description |
+|---|---|
+| `/pm-sync` | Sync plan stories to ClickUp, Jira, Confluence or Notion |
+| `/pm-status` | Show sprint and epic status from your PM tool |
+| `/implement` | Build a feature test-first, with progress tracking |
+
+### Review
+
+| Command | Description |
+|---|---|
+| `/review` | Run a full code review with the agents that fit your code |
+| `/review-backend` | Review backend code only |
+| `/review-ai` | Review LLM apps and agents: prompt injection, tool permissions, architecture |
+| `/review-security` | Review security only |
+| `/review-cost` | Review cost only |
+| `/review-well-architected` | Review against the AWS Well-Architected Framework |
+| `/review-k8s` | Review Kubernetes manifests |
+| `/review-helm` | Review Helm charts |
+| `/analyze-plan` | Check `terraform plan` output for security, cost and destructive changes |
 
 ## Devcontainer for `/implement`
 
