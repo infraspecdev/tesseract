@@ -1,5 +1,10 @@
 # Shield — Changelog
 
+## 2.34.1 — 2026-12-24 — README recording
+
+### Added
+- **A short recording of `/shield serve`** in the README. No behaviour changes.
+
 ## 2.34.0 — 2026-12-23 — `/shield serve` replaces the HTML site
 
 ### Added

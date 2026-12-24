@@ -35,6 +35,8 @@ Shield needs [`uv`](https://docs.astral.sh/uv/) for its Python helpers and the d
 
 Claude starts a local viewer and gives you the address to open. The first start may take longer, because `uv` may download Python.
 
+![A 25-second tour of the viewer: open a feature, read its TRD, watch the plan update when a file changes, and search the docs.](docs/images/serve.gif)
+
 - **One place for each feature:** its research, PRD, TRD, plan and stories, component designs and reviews.
 - **Live updates:** an open page changes when its file changes.
 - **Search:** press Cmd+K or Ctrl+K to search all Markdown documents.
