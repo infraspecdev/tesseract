@@ -1,6 +1,6 @@
 # Shield — Changelog
 
-## 2.35.0 — 2026-12-24 — Wide diagrams fit the page
+## 2.34.2 — 2026-12-24 — Wide diagrams fit the page
 
 ### Added
 - **"View full size"** below a diagram that was shrunk to fit. It opens the diagram at its own
