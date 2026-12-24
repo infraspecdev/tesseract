@@ -51,7 +51,7 @@ test("the TRD takes about as many pages as on the old site", async ({ page, view
   expect(pages).toBeLessThanOrEqual(14);
 });
 
-test("wide tables, code and diagrams are not cut off", async ({ page, viewer }) => {
+test("wide tables, code and diagrams are not cut off, also with a diagram open at full size", async ({ page, viewer }) => {
   const cells = (word: string) => `| ${Array.from({ length: 12 }, (_, i) => `${word}${i}`).join(" | ")} |`;
   const long = "docs/shield/a-very-long-path/".repeat(8);
   const chain = Array.from({ length: 14 }, (_, i) => `n${i}[Step number ${i}]`).join(" --> ");
@@ -61,13 +61,17 @@ test("wide tables, code and diagrams are not cut off", async ({ page, viewer }) 
   ].join("\n"));
   await page.goto(`${viewer.url}/doc/docs/shield/wide.md`);
   await allDrawn(page);
+  await page.getByRole("button", { name: "View full size" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
   await asPrinted(page);
+  await expectNotPrinted(page, [".diagram-button", ".full-size"]);
+  await expect(page.locator(".diagram .drawing svg")).toBeVisible();
   const sizes = await page.evaluate(() => ({
     page: document.documentElement.scrollWidth,
-    cut: [...document.querySelectorAll("main .scroll-box, main pre, main table")]
+    cut: [...document.querySelectorAll("main .scroll-box, main .diagram, main pre, main table")]
       .filter((one) => one.scrollWidth > one.clientWidth + 1).map((one) => one.outerHTML.slice(0, 60)),
     table: document.querySelector("main table")!.getBoundingClientRect().right,
-    drawing: document.querySelector(".drawing")!.shadowRoot!.querySelector("svg")!.getBoundingClientRect().right,
+    drawing: document.querySelector(".diagram .drawing")!.shadowRoot!.querySelector("svg")!.getBoundingClientRect().right,
   }));
   expect(sizes.cut).toEqual([]);
   expect(sizes.page).toBeLessThanOrEqual(PAPER);

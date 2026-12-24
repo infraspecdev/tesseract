@@ -1,4 +1,6 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import {
+  useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type MouseEvent, type RefObject,
+} from "react";
 import { resolveLink } from "./links";
 
 const darkQuery = () => window.matchMedia("(prefers-color-scheme: dark)");
@@ -77,7 +79,7 @@ function cleanDrawing(markup: string): SVGSVGElement {
 
   svg.setAttribute("part", "drawing"); // for print.css
 
-  // Its own size, not the page's, so that a wide one scrolls and stays readable.
+  // Its own size, not the page's. document.css shrinks a wide one, and none is enlarged.
   const [, , width, height] = (svg.getAttribute("viewBox") ?? "").split(/[\s,]+/);
   if (width && height) {
     svg.setAttribute("width", width);
@@ -109,27 +111,85 @@ async function draw(source: string, darkMode: boolean): Promise<SVGSVGElement> {
   }
 }
 
+interface Drawn {
+  svg: SVGSVGElement;
+  isDark: boolean;
+}
+
 /** A drawing gets its own tree, so its styles and ids cannot meet the page's or
  * another diagram's. */
-function Drawing({ svg, isDark }: { svg: SVGSVGElement; isDark: boolean }) {
+function Drawing({ svg, isDark, onClick }: Drawn & { onClick?: (event: MouseEvent) => void }) {
   const host = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const element = host.current!;
     (element.shadowRoot ?? element.attachShadow({ mode: "open" })).replaceChildren(svg);
   }, [svg]);
   // print.css turns a dark drawing light.
-  return <div ref={host} className="drawing" data-dark={isDark || undefined} />;
+  return <div ref={host} className="drawing" data-dark={isDark || undefined} onClick={onClick} />;
+}
+
+/** Whether the box is too narrow for the drawing's own size. */
+function useIsShrunk(box: RefObject<HTMLElement | null>, svg: SVGSVGElement | undefined) {
+  const [isShrunk, setIsShrunk] = useState(false);
+  // A layout effect, so that the button is there from the start and does not move the page.
+  useLayoutEffect(() => {
+    if (!svg) return;
+    const element = box.current!;
+    // By more than a pixel: less is only rounding.
+    const measure = () =>
+      setIsShrunk(Number(svg.getAttribute("width")) > element.getBoundingClientRect().width + 1);
+    measure();
+    const sizes = new ResizeObserver(measure);
+    sizes.observe(element);
+    return () => sizes.disconnect();
+  }, [svg]);
+  return isShrunk;
+}
+
+/** The drawing at its own size, over the page. The page keeps its drawing: this is a copy. */
+function FullSize({ svg, isDark, onClose }: Drawn & { onClose: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const pressed = useRef<EventTarget>(null);
+  const copy = useMemo(() => svg.cloneNode(true) as SVGSVGElement, [svg]);
+  useLayoutEffect(() => {
+    if (!dialog.current!.open) dialog.current!.showModal();
+  }, []);
+  const close = () => dialog.current!.close();
+  return (
+    <dialog ref={dialog} className="full-size" aria-label="Diagram" onClose={onClose}
+      // The page's shortcuts would change the page behind.
+      onKeyDown={(event) => event.stopPropagation()}
+      // The backdrop counts as the dialog itself. A drag that began inside may end there.
+      onMouseDown={(event) => { pressed.current = event.target; }}
+      onClick={({ target }) => target === dialog.current && target === pressed.current && close()}>
+      <div className="full-size-bar">
+        <button type="button" className="diagram-button" onClick={close}>Close</button>
+      </div>
+      <div className="full-size-drawing" role="group" aria-label="Diagram at full size" tabIndex={0}>
+        <Drawing svg={copy} isDark={isDark} />
+      </div>
+    </dialog>
+  );
 }
 
 export function Mermaid({ source, line }: { source: string; line?: number }) {
   const isDark = useSyncExternalStore(watchTheme, () => darkQuery().matches);
-  const [result, setResult] = useState<{ svg: SVGSVGElement; isDark: boolean } | { error: string }>();
+  const [result, setResult] = useState<Drawn | { error: string }>();
+  const drawn = result && "svg" in result ? result : undefined;
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const isShrunk = useIsShrunk(box, drawn?.svg);
+  const [isOpen, setIsOpen] = useState(false);
 
   useEffect(() => {
     let isLatest = true;
     draw(source, isDark).then(
       (svg) => isLatest && setResult({ svg, isDark }),
-      (error) => isLatest && setResult({ error: error instanceof Error ? error.message : String(error) }),
+      (error) => {
+        if (!isLatest) return;
+        setResult({ error: error instanceof Error ? error.message : String(error) });
+        setIsOpen(false); // Else it would open again once the diagram is mended.
+      },
     );
     return () => {
       isLatest = false;
@@ -145,10 +205,28 @@ export function Mermaid({ source, line }: { source: string; line?: number }) {
       </div>
     );
   }
+
+  const open = () => {
+    // The dialog gives the focus back to what had it.
+    button.current!.focus({ preventScroll: true });
+    setIsOpen(true);
+  };
+  const openFromDrawing = ({ nativeEvent }: MouseEvent) => {
+    const isLink = nativeEvent.composedPath().some((one) => one instanceof Element && one.matches("a[href]"));
+    if (!isLink && !window.getSelection()?.toString()) open();
+  };
   return (
-    <div className="scroll-box diagram" role="group" aria-label="Diagram" tabIndex={0}
-      aria-busy={!result} data-line={line}>
-      {result ? <Drawing svg={result.svg} isDark={result.isDark} /> : <p className="muted">Drawing the diagram…</p>}
-    </div>
+    <>
+      <div ref={box} className="diagram" role="group" aria-label="Diagram" aria-busy={!drawn}
+        data-line={line} data-shrunk={isShrunk || undefined}>
+        {drawn ? <Drawing {...drawn} onClick={isShrunk ? openFromDrawing : undefined} />
+          : <p className="muted">Drawing the diagram…</p>}
+      </div>
+      {/* While it is open, the button stays for the focus to go back to. */}
+      {drawn && (isShrunk || isOpen) && (
+        <button ref={button} type="button" className="diagram-button" onClick={open}>View full size</button>
+      )}
+      {drawn && isOpen && <FullSize {...drawn} onClose={() => setIsOpen(false)} />}
+    </>
   );
 }

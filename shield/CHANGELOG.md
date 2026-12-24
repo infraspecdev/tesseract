@@ -1,5 +1,15 @@
 # Shield — Changelog
 
+## 2.35.0 — 2026-12-24 — Wide diagrams fit the page
+
+### Added
+- **"View full size"** below a diagram that was shrunk to fit. It opens the diagram at its own
+  size, over the page. A click on the diagram does the same.
+
+### Changed
+- **A wide diagram in `/shield serve` shrinks to fit the text** instead of scrolling sideways.
+  A small one keeps its size. Printing is unchanged.
+
 ## 2.34.1 — 2026-12-24 — README recording
 
 ### Added

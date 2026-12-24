@@ -218,9 +218,87 @@ article th {
 /* Diagrams */
 
 .diagram {
+  margin: -6px 0 18px;
   padding-block: 24px;
   /* Whatever styles a diagram carries, it cannot draw outside its box. */
   contain: paint;
+}
+
+.diagram .drawing::part(drawing) {
+  max-width: 100%;
+  height: auto;
+}
+
+.diagram[data-shrunk] .drawing {
+  cursor: zoom-in;
+}
+
+.diagram-button {
+  display: block;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--ground);
+  font-size: 15px;
+}
+
+/* The diagram's own space below it is enough. */
+.diagram + .diagram-button {
+  margin: -18px 0 24px;
+}
+
+.full-size {
+  width: calc(100% - 32px);
+  max-width: none;
+  height: calc(100% - 32px);
+  max-height: none;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--outline);
+  border-radius: var(--radius);
+  background: var(--ground);
+  color: var(--ink);
+}
+
+.full-size[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.full-size::backdrop {
+  overflow: hidden;
+  background: rgb(0 0 0 / 50%);
+}
+
+.full-size-bar {
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.full-size-drawing {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+/* The page behind stays where it is. */
+.full-size,
+.full-size::backdrop,
+.full-size-drawing {
+  overscroll-behavior: contain;
+}
+
+.full-size-drawing:focus-visible {
+  outline-offset: -3px;
+}
+
+/* As wide as the drawing, so that there is space on its far side too. */
+.full-size .drawing {
+  width: max-content;
+  padding: 24px;
 }
 
 .diagram-error > p {

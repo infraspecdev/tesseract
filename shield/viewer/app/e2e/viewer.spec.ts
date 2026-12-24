@@ -463,3 +463,91 @@ for (const width of [1360, 390]) {
     await expect(box).toHaveValue("lock");
   });
 }
+
+test("a wide diagram fits the text, and opens at full size", async ({ page, viewer }) => {
+  const chain = Array.from({ length: 14 }, (_, i) => `n${i}[Step number ${i}]`).join(" --> ");
+  await writeFile(viewer.file("docs/shield/diagrams.md"), [
+    "# Diagrams", "", paragraphs(20, "Before"), "```mermaid", `graph LR\n${chain}`,
+    'click n0 "https://example.invalid/linked"', "```", "",
+    "```mermaid", "graph LR\na[Small] --> b[One]", "```", "", paragraphs(40, "After"),
+  ].join("\n"));
+  await page.goto(`${viewer.url}/doc/docs/shield/diagrams.md`);
+  await allDrawn(page);
+  /** How wide the drawing is, beside its own width. */
+  const widths = (drawing: Locator) => drawing.locator("svg").evaluate((one) => ({
+    shown: one.getBoundingClientRect().width, own: Number(one.getAttribute("width")),
+    ratio: one.getBoundingClientRect().width / one.getBoundingClientRect().height
+      / ((one as SVGSVGElement).viewBox.baseVal.width / (one as SVGSVGElement).viewBox.baseVal.height),
+  }));
+  const wide = page.locator(".diagram .drawing").first();
+  const small = page.locator(".diagram .drawing").nth(1);
+  const button = page.getByRole("button", { name: "View full size" });
+  const dialog = page.getByRole("dialog", { name: "Diagram" });
+  const close = dialog.getByRole("button", { name: "Close" });
+  const scroller = dialog.getByRole("group", { name: "Diagram at full size" });
+
+  const column = await page.locator("article").evaluate((one) => one.clientWidth);
+  const { shown, own, ratio } = await widths(wide);
+  expect(own).toBeGreaterThan(1500);
+  expect(shown).toBeCloseTo(column, 0);
+  expect(ratio).toBeCloseTo(1, 1);
+  const its = await widths(small);
+  expect(its.shown).toBeCloseTo(its.own, 0);
+  await expect(button).toHaveCount(1);
+  const cursor = (drawing: Locator) => drawing.evaluate((one) => getComputedStyle(one).cursor);
+  expect([await cursor(wide), await cursor(small)]).toEqual(["zoom-in", "auto"]);
+  await small.click();
+  await expect(dialog).toHaveCount(0);
+
+  await button.scrollIntoViewIfNeeded();
+  const place = await scrollY(page);
+  expect(place).toBeGreaterThan(0);
+  await button.focus();
+  await page.keyboard.press("Enter");
+  await expect(close).toBeFocused();
+  expect((await widths(dialog.locator(".drawing"))).shown).toBeCloseTo(own, 0);
+  // Neither over the drawing, which fits from top to bottom, nor beside the dialog.
+  for (const [x, y] of [[600, 450], [600, 30], [4, 450]]) {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 400);
+    await page.waitForTimeout(150);
+    expect(await scrollY(page), `wheel at ${x}, ${y}`).toBe(place);
+  }
+  await tabTo(page, scroller);
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => scroller.evaluate((one) => one.scrollLeft)).toBeGreaterThan(0);
+  await expect(close).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+  expect(await scrollY(page)).toBe(place);
+
+  // With the mouse: the drawing opens it, a link in it and a selection do not.
+  const words = wide.locator("svg text", { hasText: "Step number 7" }).first();
+  const at = (await words.boundingBox())!;
+  await page.mouse.move(at.x, at.y + at.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(at.x + at.width, at.y + at.height / 2, { steps: 5 });
+  await page.mouse.up();
+  await expect(dialog).toHaveCount(0);
+  await wide.locator("svg a").first().click();
+  await expect(dialog).toHaveCount(0);
+  await expect.poll(() => page.context().pages().length).toBe(2);
+  // Other words: a click on selected ones only clears the selection.
+  await wide.locator("svg text", { hasText: "Step number 9" }).first().click();
+  await expect(dialog).toBeVisible();
+  await page.mouse.click(4, 450);
+  await expect(dialog).toHaveCount(0);
+  await expect(button).toBeFocused();
+  expect(await scrollY(page)).toBe(place);
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expectNoSidewaysScroll(page);
+  expect((await button.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await button.click();
+  await expectNoSidewaysScroll(page);
+  await expect(close).toBeInViewport({ ratio: 1 });
+  expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+  await close.click();
+  await expect(button).toBeFocused();
+});
